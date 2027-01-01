@@ -1,0 +1,233 @@
+=== 1. VALIDATE AND START MONGODB HA 3-NODE REPLICA SET ===
+time="2027-01-01T21:55:51Z" level=warning msg="The \"i\" variable is not set. Defaulting to a blank string."
+time="2027-01-01T21:55:51Z" level=warning msg="The \"i\" variable is not set. Defaulting to a blank string."
+time="2027-01-01T21:55:51Z" level=warning msg="Found orphan containers (safetrip-pg-primary, safetrip-pg-replica) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+ Container safetrip-mongo-2 Running 
+ Container safetrip-mongo-3 Running 
+ Container safetrip-mongo-1 Recreate 
+ Container safetrip-mongo-1 Recreated 
+ Container safetrip-mongo-rs-init Recreate 
+ Container safetrip-mongo-rs-init Recreated 
+ Container safetrip-mongo-keyfile-init Starting 
+ Container safetrip-mongo-keyfile-init Started 
+ Container safetrip-mongo-keyfile-init Waiting 
+ Container safetrip-mongo-keyfile-init Exited 
+ Container safetrip-mongo-1 Starting 
+ Container safetrip-mongo-3 Waiting 
+ Container safetrip-mongo-2 Waiting 
+ Container safetrip-mongo-2 Healthy 
+ Container safetrip-mongo-3 Healthy 
+ Container safetrip-mongo-1 Started 
+ Container safetrip-mongo-1 Waiting 
+ Container safetrip-mongo-1 Healthy 
+ Container safetrip-mongo-rs-init Starting 
+ Container safetrip-mongo-rs-init Started 
+ Container safetrip-mongo-keyfile-init Waiting 
+ Container safetrip-mongo-1 Waiting 
+ Container safetrip-mongo-2 Waiting 
+ Container safetrip-mongo-3 Waiting 
+ Container safetrip-mongo-rs-init Waiting 
+ Container safetrip-mongo-keyfile-init Exited 
+ Container safetrip-mongo-rs-init Healthy 
+ Container safetrip-mongo-2 Healthy 
+ Container safetrip-mongo-3 Healthy 
+ Container safetrip-mongo-1 Healthy
+exitCode=0
+
+=== 2. MONGO-RS-INIT LOGS & NODE MEMORY ===
+rs0 initialized successfully
+Primary elected: mongo-1:27017
+exitCode=0
+
+=== 3. MEMORY USAGE ACROSS 3 NODES ===
+NAME               MEM USAGE / LIMIT     MEM %
+safetrip-mongo-1   196.5MiB / 2.779GiB   6.90%
+safetrip-mongo-2   250.7MiB / 2.779GiB   8.81%
+safetrip-mongo-3   86.52MiB / 2.779GiB   3.04%
+exitCode=0
+
+=== 4. INITIAL REPLICA SET STATUS (rs.status) ===
+rs0 [direct: primary] test> { ok: 1 }
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test> [
+  {
+    id: 0,
+    name: 'mongo-1:27017',
+    stateStr: 'PRIMARY',
+    health: 1
+  },
+  {
+    id: 1,
+    name: 'mongo-2:27017',
+    stateStr: 'SECONDARY',
+    health: 1
+  },
+  {
+    id: 2,
+    name: 'mongo-3:27017',
+    stateStr: 'SECONDARY',
+    health: 1
+  }
+]
+
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test>
+exitCode=0
+
+=== 5. WRITE ITINERARY VIA safetrip_app ON PRIMARY & VERIFY READER DENIAL ===
+rs0 [direct: primary] test> { ok: 1 }
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test> | | | 
+rs0 [direct: primary] test> {
+  acknowledged: true,
+  tripId: 'ha-mongo-verify-1798840591288',
+  node: 'mongo-1:27017'
+}
+
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test>
+exitCode=0
+
+=== 6. VERIFY safetrip_reader DENIED WRITE ON PRIMARY ===
+rs0 [direct: primary] test> { ok: 1 }
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test> Uncaught MongoServerError[Unauthorized]: not authorized on safetrip to execute command { insert: "itineraries", documents: [ { tripId: "should-fail", title: "X", steps: [], notes: [], version: 1, _id: ObjectId('6b3821137c743f28ca3de10c') } ], ordered: true, lsid: { id: UUID("2adbb764-b50d-4759-ab25-ef31f3baf148") }, txnNumber: 1, $clusterTime: { clusterTime: Timestamp(1798840593, 1), signature: { hash: BinData(0, E56630641C69FD98A9D69168FC43E3F35D953DAA), keyId: 7725961448932769797 } }, $readPreference: { mode: "primaryPreferred" }, $db: "safetrip" }
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test>
+exitCode=0
+
+=== 7. READ REPLICATED DOCUMENT ON SECONDARY (mongo-2) ===
+rs0 [direct: secondary] test> { ok: 1 }
+rs0 [direct: secondary] test> 
+rs0 [direct: secondary] test> 
+rs0 [direct: secondary] test> 
+rs0 [direct: secondary] test> {
+  node: 'mongo-2:27017',
+  isWritablePrimary: false,
+  doc: {
+    tripId: 'ha-mongo-verify-1798840591288',
+    title: 'Itinéraire HA Mongo Aya',
+    version: 1
+  }
+}
+
+rs0 [direct: secondary] test> 
+rs0 [direct: secondary] test>
+exitCode=0
+
+=== 8. SIMULATE PRIMARY FAILURE (STOP mongo-1) ===
+time="2027-01-01T21:56:37Z" level=warning msg="The \"i\" variable is not set. Defaulting to a blank string."
+time="2027-01-01T21:56:37Z" level=warning msg="The \"i\" variable is not set. Defaulting to a blank string."
+ Container safetrip-mongo-1 Stopping 
+ Container safetrip-mongo-1 Stopped
+exitCode=0
+
+=== 9. AUTOMATIC ELECTION AFTER mongo-1 STOP ===
+rs0 [direct: primary] test> { ok: 1 }
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test> [
+  {
+    name: 'mongo-1:27017',
+    stateStr: 'SECONDARY',
+    health: 1
+  },
+  {
+    name: 'mongo-2:27017',
+    stateStr: 'PRIMARY',
+    health: 1
+  },
+  {
+    name: 'mongo-3:27017',
+    stateStr: 'SECONDARY',
+    health: 1
+  }
+]
+
+rs0 [direct: primary] test>
+
+=== 10. WRITE & READ SURVIVAL ON NEW PRIMARY (safetrip-mongo-2) ===
+rs0 [direct: primary] test> { ok: 1 }
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test> | | | | 
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test> {
+  newPrimary: 'mongo-2:27017',
+  matched: 1,
+  modified: 1,
+  doc: {
+    tripId: 'ha-mongo-verify-1798840591288',
+    title: 'Itinéraire HA Post-Failover',
+    version: 2
+  }
+}
+
+rs0 [direct: primary] test> 
+rs0 [direct: primary] test>
+exitCode=0
+
+=== 11. RESTART mongo-1 AND VERIFY RE-SYNC CATCHUP ===
+time="2027-01-01T21:56:46Z" level=warning msg="The \"i\" variable is not set. Defaulting to a blank string."
+time="2027-01-01T21:56:46Z" level=warning msg="The \"i\" variable is not set. Defaulting to a blank string."
+ Container safetrip-mongo-keyfile-init Starting 
+ Container safetrip-mongo-keyfile-init Started 
+ Container safetrip-mongo-keyfile-init Waiting 
+ Container safetrip-mongo-keyfile-init Exited 
+ Container safetrip-mongo-1 Starting 
+ Container safetrip-mongo-1 Started
+exitCode=0
+
+=== 12. VERIFY FORMER PRIMARY mongo-1 RECEIVED POST-FAILOVER UPDATE ===
+rs0 [direct: secondary] test> { ok: 1 }
+rs0 [direct: secondary] test> 
+rs0 [direct: secondary] test> 
+rs0 [direct: secondary] test> 
+rs0 [direct: secondary] test> | | | | {
+  tripId: 'ha-mongo-verify-1798840591288',
+  title: 'Itinéraire HA Post-Failover',
+  version: 2
+}
+rs0 [direct: secondary] test> {
+  node: 'mongo-1:27017',
+  isPrimary: false,
+  secondary: true,
+  doc: {
+    tripId: 'ha-mongo-verify-1798840591288',
+    title: 'Itinéraire HA Post-Failover',
+    version: 2
+  }
+}
+
+rs0 [direct: secondary] test> 
+rs0 [direct: secondary] test>
+exitCode=0
+
+=== 13. STOP MONGODB HA CONTAINERS (PRESERVING VOLUMES) ===
+time="2027-01-01T21:56:55Z" level=warning msg="The \"i\" variable is not set. Defaulting to a blank string."
+time="2027-01-01T21:56:55Z" level=warning msg="The \"i\" variable is not set. Defaulting to a blank string."
+ Container safetrip-mongo-rs-init Stopping 
+ Container safetrip-mongo-rs-init Stopped 
+ Container safetrip-mongo-1 Stopping 
+ Container safetrip-mongo-2 Stopping 
+ Container safetrip-mongo-3 Stopping 
+ Container safetrip-mongo-1 Stopped 
+ Container safetrip-mongo-2 Stopped 
+ Container safetrip-mongo-3 Stopped 
+ Container safetrip-mongo-keyfile-init Stopping 
+ Container safetrip-mongo-keyfile-init Stopped
+exitCode=0
+
+=== 14. HA CONTAINERS & VOLUMES INTACT ===
+VOLUME NAME           DRIVER
+ha_mongo_ha_keyfile   local
+ha_mongoconfig_ha_1   local
+ha_mongoconfig_ha_2   local
+ha_mongoconfig_ha_3   local
+ha_mongodata_ha_1     local
+ha_mongodata_ha_2     local
+ha_mongodata_ha_3     local
+exitCode=0
+

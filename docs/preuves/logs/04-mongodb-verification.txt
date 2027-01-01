@@ -1,0 +1,16 @@
+=== Host TCP Check (127.0.0.1:27018) ===
+TCP 127.0.0.1:27018 reachable from host
+
+=== mongosh Read-Only Inspection (Replica Set rs0) ===
+ping: { ok: 1 }
+isWritablePrimary: true
+setName: 'rs0'
+me: 'mongo:27017'
+rs.status():
+  rsOk: 1
+  set: 'rs0'
+  members: [ { name: 'mongo:27017', stateStr: 'PRIMARY', health: 1 } ]
+databases: [ 'admin', 'config', 'local' ]
+adminUsers: [ { user: 'mongoAdmin', roles: [ { role: 'root', db: 'admin' } ] } ]
+safetripUsers: []
+safetripCollections: []

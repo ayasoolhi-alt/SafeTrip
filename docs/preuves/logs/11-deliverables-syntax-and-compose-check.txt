@@ -1,0 +1,10 @@
+sh -n scripts/pg-ha-primary-init.sh: OK
+sh -n scripts/mongo-ha-entrypoint.sh: OK
+docker-compose.yml config -q: OK
+docker-compose.yml --profile app config -q: OK
+docker/ha/compose.postgres.yml config -q: OK
+docker/ha/compose.mongo.yml config -q: OK
+SafeTrip.postman_collection.json: OK
+node --check M1-M4 files & tests: OK
+feat/phase0-core
+.gitignore:6:.env	.env

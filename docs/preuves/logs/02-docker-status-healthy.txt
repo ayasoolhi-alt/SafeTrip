@@ -1,0 +1,4 @@
+NAME                IMAGE         COMMAND                  SERVICE    CREATED          STATUS                    PORTS
+safetrip-mongo      mongo:7       "sh /usr/local/bin/m…"   mongo      21 minutes ago   Up 21 minutes (healthy)   127.0.0.1:27018->27017/tcp
+safetrip-postgres   postgres:16   "docker-entrypoint.s…"   postgres   21 minutes ago   Up 21 minutes (healthy)   127.0.0.1:5433->5432/tcp
+safetrip-redis      redis:7.4     "sh /usr/local/bin/r…"   redis      21 minutes ago   Up 3 minutes (healthy)    127.0.0.1:6379->6379/tcp

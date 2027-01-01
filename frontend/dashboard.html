@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SafeTrip — Tableau de bord</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <header id="app-navbar"></header>
+  <main class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+      <h1 class="h3 mb-0">Tableau de bord</h1>
+      <a class="btn btn-primary" href="/trip-form.html">+ Nouveau voyage</a>
+    </div>
+    <div id="dash-alert"></div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h5 mb-3">Rejoindre un voyage via un code d'invitation</h2>
+        <div class="row g-2 align-items-end">
+          <div class="col-md-5">
+            <label class="form-label" for="dash-inv-code">Code reçu</label>
+            <input class="form-control" id="dash-inv-code" type="text" placeholder="Ex. A1B2C3D4">
+          </div>
+          <div class="col-auto">
+            <button class="btn btn-outline-primary" id="dash-verify-btn" type="button">Vérifier</button>
+          </div>
+        </div>
+        <div id="dash-inv-preview" class="mt-3"></div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-body">
+            <h2 class="h5 mb-3">Voyages à venir</h2>
+            <div id="upcoming-trips" class="vstack gap-3"></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-body">
+            <h2 class="h5 mb-3">Voyages passés</h2>
+            <div id="past-trips" class="vstack gap-3"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/common/dom.js"></script>
+  <script src="/js/common/api.js"></script>
+  <script src="/js/common/navbar.js"></script>
+  <script src="/js/inas/dashboard.js"></script>
+</body>
+</html>

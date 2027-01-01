@@ -1,0 +1,141 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: safetrip-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-safetrip}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    ports:
+      - "127.0.0.1:${PG_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/postgres:/docker-entrypoint-initdb.d:ro
+    networks:
+      - safetrip-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mongo:
+    image: mongo:7
+    container_name: safetrip-mongo
+    restart: unless-stopped
+    entrypoint: ["sh", "/usr/local/bin/mongo-entrypoint-rs.sh"]
+    command: ["mongod", "--replSet", "rs0", "--keyFile", "/data/configdb/mongo-keyfile", "--bind_ip_all"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ADMIN_USER:?MONGO_ADMIN_USER is required}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD:?MONGO_ADMIN_PASSWORD is required}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-safetrip}
+    ports:
+      - "127.0.0.1:${MONGO_HOST_PORT:-27018}:27017"
+    volumes:
+      - mongodata:/data/db
+      - mongoconfig:/data/configdb
+      - ./scripts/mongo-entrypoint-rs.sh:/usr/local/bin/mongo-entrypoint-rs.sh:ro
+      - ./database/mongo:/docker-entrypoint-initdb.d:ro
+    networks:
+      - safetrip-net
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host 127.0.0.1 --port 27017 --eval "
+          const admin = db.getSiblingDB('admin');
+          admin.auth(process.env.MONGO_INITDB_ROOT_USERNAME, process.env.MONGO_INITDB_ROOT_PASSWORD);
+          const ping = admin.runCommand({ ping: 1 });
+          if (!ping.ok) quit(1);
+          try {
+            const st = rs.status();
+            if (!st.ok) quit(1);
+          } catch (e) {
+            if (e.codeName === 'NotYetInitialized' || e.code === 94) {
+              const initRes = rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] });
+              if (!initRes.ok) quit(1);
+            } else {
+              quit(1);
+            }
+          }
+          const h = admin.hello();
+          if (!h.isWritablePrimary) quit(1);
+          "
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:7.4
+    container_name: safetrip-redis
+    restart: unless-stopped
+    entrypoint: ["sh", "/usr/local/bin/redis-entrypoint-acl.sh"]
+    environment:
+      REDIS_USER: ${REDIS_USER:?REDIS_USER is required}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      REDIS_MONITOR_USER: ${REDIS_MONITOR_USER:?REDIS_MONITOR_USER is required}
+      REDIS_MONITOR_PASSWORD: ${REDIS_MONITOR_PASSWORD:?REDIS_MONITOR_PASSWORD is required}
+      REDIS_REPL_USER: ${REDIS_REPL_USER:?REDIS_REPL_USER is required}
+      REDIS_REPL_PASSWORD: ${REDIS_REPL_PASSWORD:?REDIS_REPL_PASSWORD is required}
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+      - ./database/redis/users.acl.template:/usr/local/etc/redis/users.acl.template:ro
+      - ./scripts/redis-entrypoint-acl.sh:/usr/local/bin/redis-entrypoint-acl.sh:ro
+    networks:
+      - safetrip-net
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli --user \"$$REDIS_USER\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: safetrip-backend
+    profiles: ["app"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-3000}
+      SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-sid}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-7200}
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${PGDATABASE:-safetrip}
+      PGUSER: ${PGUSER:-safetrip_app}
+      PGPASSWORD: ${PGPASSWORD:?PGPASSWORD is required}
+      MONGO_DB: ${MONGO_DB:-safetrip}
+      MONGO_URI: mongodb://${MONGO_APP_USER:-safetrip_app}:${MONGO_APP_PASSWORD:?MONGO_APP_PASSWORD is required}@mongo:27017/${MONGO_DB:-safetrip}?replicaSet=rs0&authSource=${MONGO_DB:-safetrip}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_USER: ${REDIS_USER:-safetrip_app}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    networks:
+      - safetrip-net
+
+volumes:
+  pgdata:
+  mongodata:
+  mongoconfig:
+  redisdata:
+
+networks:
+  safetrip-net:
+    driver: bridge

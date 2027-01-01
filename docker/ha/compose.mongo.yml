@@ -1,0 +1,191 @@
+# Aya (AY-09) - MongoDB 7 Three-Node Replica Set HA Topology (rs0)
+# Usage from repository root:
+#   docker compose --env-file .env -f docker/ha/compose.mongo.yml up -d
+# Verification:
+#   docker exec safetrip-mongo-1 mongosh -u "$MONGO_ADMIN_USER" -p "$MONGO_ADMIN_PASSWORD" --authenticationDatabase admin --eval "rs.status().members.map(m => ({ name: m.name, stateStr: m.stateStr, health: m.health }))"
+# Automatic failover test:
+#   docker compose --env-file .env -f docker/ha/compose.mongo.yml stop mongo-1
+#   docker exec safetrip-mongo-2 mongosh -u "$MONGO_ADMIN_USER" -p "$MONGO_ADMIN_PASSWORD" --authenticationDatabase admin --eval "rs.status().members.map(m => ({ name: m.name, stateStr: m.stateStr }))"
+
+services:
+  mongo-keyfile-init:
+    image: mongo:7
+    container_name: safetrip-mongo-keyfile-init
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        mkdir -p /shared-key
+        if [ ! -s /shared-key/mongo-keyfile ]; then
+          umask 077
+          head -c 512 /dev/urandom | base64 | tr -d '\n' > /shared-key/mongo-keyfile.tmp
+          printf '\n' >> /shared-key/mongo-keyfile.tmp
+          mv /shared-key/mongo-keyfile.tmp /shared-key/mongo-keyfile
+        fi
+        chmod 400 /shared-key/mongo-keyfile
+    volumes:
+      - mongo_ha_keyfile:/shared-key
+    networks:
+      - safetrip-mongo-ha-net
+
+  mongo-1:
+    image: mongo:7
+    container_name: safetrip-mongo-1
+    restart: unless-stopped
+    depends_on:
+      mongo-keyfile-init:
+        condition: service_completed_successfully
+    entrypoint: ["sh", "/usr/local/bin/mongo-ha-entrypoint.sh"]
+    command: ["mongod", "--replSet", "rs0", "--keyFile", "/data/configdb/mongo-keyfile", "--wiredTigerCacheSizeGB", "0.25", "--bind_ip_all"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ADMIN_USER:?MONGO_ADMIN_USER is required}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD:?MONGO_ADMIN_PASSWORD is required}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-safetrip}
+      MONGO_APP_USER: ${MONGO_APP_USER:-safetrip_app}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?MONGO_APP_PASSWORD is required}
+      MONGO_READER_USER: ${MONGO_READER_USER:-safetrip_reader}
+      MONGO_READER_PASSWORD: ${MONGO_READER_PASSWORD:?MONGO_READER_PASSWORD is required}
+    ports:
+      - "127.0.0.1:${MONGO_HA_PORT_1:-27021}:27017"
+    volumes:
+      - mongodata_ha_1:/data/db
+      - mongoconfig_ha_1:/data/configdb
+      - mongo_ha_keyfile:/shared-key:ro
+      - ../../scripts/mongo-ha-entrypoint.sh:/usr/local/bin/mongo-ha-entrypoint.sh:ro
+      - ../../database/mongo:/docker-entrypoint-initdb.d:ro
+    networks:
+      - safetrip-mongo-ha-net
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host mongo-1 --port 27017 --eval "
+          const admin = db.getSiblingDB('admin');
+          admin.auth(process.env.MONGO_INITDB_ROOT_USERNAME, process.env.MONGO_INITDB_ROOT_PASSWORD);
+          quit(admin.runCommand({ ping: 1 }).ok ? 0 : 1);
+          "
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  mongo-2:
+    image: mongo:7
+    container_name: safetrip-mongo-2
+    restart: unless-stopped
+    depends_on:
+      mongo-keyfile-init:
+        condition: service_completed_successfully
+    entrypoint: ["sh", "/usr/local/bin/mongo-ha-entrypoint.sh"]
+    command: ["mongod", "--replSet", "rs0", "--keyFile", "/data/configdb/mongo-keyfile", "--wiredTigerCacheSizeGB", "0.25", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:${MONGO_HA_PORT_2:-27022}:27017"
+    volumes:
+      - mongodata_ha_2:/data/db
+      - mongoconfig_ha_2:/data/configdb
+      - mongo_ha_keyfile:/shared-key:ro
+      - ../../scripts/mongo-ha-entrypoint.sh:/usr/local/bin/mongo-ha-entrypoint.sh:ro
+    networks:
+      - safetrip-mongo-ha-net
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --host 127.0.0.1 --port 27017 --eval \"quit(db.runCommand({ ping: 1 }).ok ? 0 : 1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  mongo-3:
+    image: mongo:7
+    container_name: safetrip-mongo-3
+    restart: unless-stopped
+    depends_on:
+      mongo-keyfile-init:
+        condition: service_completed_successfully
+    entrypoint: ["sh", "/usr/local/bin/mongo-ha-entrypoint.sh"]
+    command: ["mongod", "--replSet", "rs0", "--keyFile", "/data/configdb/mongo-keyfile", "--wiredTigerCacheSizeGB", "0.25", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:${MONGO_HA_PORT_3:-27023}:27017"
+    volumes:
+      - mongodata_ha_3:/data/db
+      - mongoconfig_ha_3:/data/configdb
+      - mongo_ha_keyfile:/shared-key:ro
+      - ../../scripts/mongo-ha-entrypoint.sh:/usr/local/bin/mongo-ha-entrypoint.sh:ro
+    networks:
+      - safetrip-mongo-ha-net
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --host 127.0.0.1 --port 27017 --eval \"quit(db.runCommand({ ping: 1 }).ok ? 0 : 1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  mongo-rs-init:
+    image: mongo:7
+    container_name: safetrip-mongo-rs-init
+    restart: "no"
+    depends_on:
+      mongo-1:
+        condition: service_healthy
+      mongo-2:
+        condition: service_healthy
+      mongo-3:
+        condition: service_healthy
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ADMIN_USER:?MONGO_ADMIN_USER is required}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD:?MONGO_ADMIN_PASSWORD is required}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        i=1
+        until mongosh --quiet --host mongo-1 --port 27017 \
+          -u "$$MONGO_INITDB_ROOT_USERNAME" \
+          -p "$$MONGO_INITDB_ROOT_PASSWORD" \
+          --authenticationDatabase admin \
+          --eval "
+            try {
+              const st = rs.status();
+              if (st.ok) { print('rs0 already initialized'); quit(0); }
+            } catch (e) {
+              if (e.codeName !== 'NotYetInitialized' && e.code !== 94) { throw e; }
+            }
+            const res = rs.initiate({
+              _id: 'rs0',
+              members: [
+                { _id: 0, host: 'mongo-1:27017', priority: 2 },
+                { _id: 1, host: 'mongo-2:27017', priority: 1 },
+                { _id: 2, host: 'mongo-3:27017', priority: 1 }
+              ]
+            });
+            if (!res.ok) { throw new Error('rs.initiate failed: ' + JSON.stringify(res)); }
+            print('rs0 initialized successfully');
+            for (let t = 0; t < 30; t += 1) {
+              const h = db.hello();
+              if (h.isWritablePrimary) { print('Primary elected: ' + h.me); quit(0); }
+              sleep(1000);
+            }
+            throw new Error('Timed out waiting for rs0 primary election');
+          "
+        do
+          if [ "$$i" -ge 15 ]; then
+            echo "Failed to initialize rs0 after $$i attempts" >&2
+            exit 1
+          fi
+          i=$$((i + 1))
+          sleep 2
+        done
+    networks:
+      - safetrip-mongo-ha-net
+
+volumes:
+  mongo_ha_keyfile:
+  mongodata_ha_1:
+  mongoconfig_ha_1:
+  mongodata_ha_2:
+  mongoconfig_ha_2:
+  mongodata_ha_3:
+  mongoconfig_ha_3:
+
+networks:
+  safetrip-mongo-ha-net:

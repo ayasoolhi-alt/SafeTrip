@@ -1,0 +1,147 @@
+=== COMPOSE CONFIG compose --env-file .env.example config -q ===
+exitCode=0
+
+=== COMPOSE CONFIG compose --env-file .env.example --profile app config -q ===
+exitCode=0
+
+=== COMPOSE CONFIG compose --env-file .env.example -f docker/ha/compose.postgres.yml config -q ===
+exitCode=0
+
+=== COMPOSE CONFIG compose --env-file .env.example -f docker/ha/compose.mongo.yml config -q ===
+exitCode=0
+
+=== REBUILD CLEAN BACKEND CONTAINER ===
+#1 [internal] load local bake definitions
+#1 reading from stdin 538B 0.1s done
+#1 DONE 0.1s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 754B 0.0s done
+#2 DONE 0.1s
+
+#3 [internal] load metadata for docker.io/library/node:22-bookworm-slim
+#3 DONE 1.8s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 136B 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [1/7] FROM docker.io/library/node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
+#6 resolve docker.io/library/node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e 0.1s done
+#6 DONE 0.1s
+
+#5 [internal] load build context
+#5 transferring context: 9.46kB 0.0s done
+#5 DONE 0.1s
+
+#7 [3/7] COPY backend/package*.json ./backend/
+#7 CACHED
+
+#8 [2/7] WORKDIR /app
+#8 CACHED
+
+#9 [4/7] RUN if [ -f backend/package-lock.json ]; then       npm ci --omit=dev --prefix backend;     else       npm install --omit=dev --prefix backend;     fi && chown -R node:node /app
+#9 CACHED
+
+#10 [5/7] COPY --chown=node:node backend/src ./backend/src
+#10 DONE 0.2s
+
+#11 [6/7] COPY --chown=node:node frontend ./frontend
+#11 DONE 0.2s
+
+#12 [7/7] WORKDIR /app/backend
+#12 DONE 0.2s
+
+#13 exporting to image
+#13 exporting layers
+#13 exporting layers 0.3s done
+#13 exporting manifest sha256:2bfee54d67a46c3ac922765371902b6eb743172d0d1d0b0b27aa325525f82145 0.0s done
+#13 exporting config sha256:cb64358d183e7ac906ed3ae5f1d8561297436898080adac10c5b2328114e455f 0.0s done
+#13 exporting attestation manifest sha256:df8ac7b85ff33f7e57e58c9696d1341cf17519be192374d9bf1ed2c85653ab93
+#13 exporting attestation manifest sha256:df8ac7b85ff33f7e57e58c9696d1341cf17519be192374d9bf1ed2c85653ab93 0.0s done
+#13 exporting manifest list sha256:3659892083290b479c1cb6906f75e14b404ff477f36bdce4afaa21d662d7086a 0.0s done
+#13 naming to docker.io/library/safetrip-backend:latest 0.0s done
+#13 unpacking to docker.io/library/safetrip-backend:latest
+#13 unpacking to docker.io/library/safetrip-backend:latest 0.2s done
+#13 DONE 0.8s
+
+#14 resolving provenance for metadata file
+#14 DONE 0.0s
+ Image safetrip-backend Building 
+ Image safetrip-backend Built 
+ Container safetrip-postgres Running 
+ Container safetrip-mongo Running 
+ Container safetrip-redis Running 
+ Container safetrip-backend Recreate 
+ Container safetrip-backend Recreated 
+ Container safetrip-mongo Waiting 
+ Container safetrip-postgres Waiting 
+ Container safetrip-redis Waiting 
+ Container safetrip-redis Healthy 
+ Container safetrip-mongo Healthy 
+ Container safetrip-postgres Healthy 
+ Container safetrip-backend Starting 
+ Container safetrip-backend Started 
+ Container safetrip-mongo Waiting 
+ Container safetrip-redis Waiting 
+ Container safetrip-backend Waiting 
+ Container safetrip-postgres Waiting 
+ Container safetrip-postgres Healthy 
+ Container safetrip-mongo Healthy 
+ Container safetrip-redis Healthy 
+ Container safetrip-backend Healthy
+exitCode=0
+
+=== CONTAINERS STATUS ===
+NAME                IMAGE              COMMAND                  SERVICE    CREATED             STATUS                       PORTS
+safetrip-backend    safetrip-backend   "docker-entrypoint.s…"   backend    9 seconds ago       Up 6 seconds (healthy)       127.0.0.1:3000->3000/tcp
+safetrip-mongo      mongo:7            "sh /usr/local/bin/m…"   mongo      About an hour ago   Up About an hour (healthy)   127.0.0.1:27018->27017/tcp
+safetrip-postgres   postgres:16        "docker-entrypoint.s…"   postgres   3 hours ago         Up About an hour (healthy)   127.0.0.1:5433->5432/tcp
+safetrip-redis      redis:7.4          "sh /usr/local/bin/r…"   redis      3 hours ago         Up About an hour (healthy)   127.0.0.1:6379->6379/tcp
+exitCode=0
+
+=== LIVE HEALTH & CLEAN ROUTES ===
+GET /api/health -> 200 {"data":{"status":"ok","databases":{"postgres":"up","mongo":"up","redis":"up"}}}
+M1-M4 9 HTML pages -> 200 OK
+Removed Malak frontend assets (4) -> 404 NOT FOUND
+
+=== POSTMAN COLLECTION EXECUTION ===
+POSTMAN_CLEAN_M1_M4_VERIFIED totalRequests=39 folders=5
+
+=== START EPHEMERAL POSTGRES CLEAN INIT TEST ===
+d22f108db7e206d0b650d3de78c41c11416b5013e388e00dc6f7cfd9ca27da5d
+exitCode=0
+
+=== EPHEMERAL CLEAN POSTGRES INIT (NO 300_malak.sql) ===
+  tablename   |  tableowner  
+--------------+--------------
+ trip_members | pgcleanadmin
+ trips        | pgcleanadmin
+ users        | pgcleanadmin
+(3 rows)
+=== START EPHEMERAL MONGO CLEAN INIT TEST ===
+7813b1419ca5ce55cf828d549027e36c4174f7c48e1590a384f2edad41baf722
+exitCode=0
+
+=== EPHEMERAL CLEAN MONGO INIT (NO 300_malak.js) ===
+test> { ok: 1 }
+test> [
+  'itineraries',
+  'trip_details'
+]
+
+test>
+
+=== EPHEMERAL CLEAN POSTGRES INIT CHECK 2 (AFTER TCP READY) ===
+000_core.sql + 100_inas.sql + 200_aya.sql + 900_roles.sql + 910_grants.sql + 920_grants.sql -> OK
+  tablename   |   tableowner   
+--------------+----------------
+ contacts     | safetrip_owner
+ invitations  | safetrip_owner
+ trip_members | safetrip_owner
+ trips        | safetrip_owner
+ users        | safetrip_owner
+(5 rows)

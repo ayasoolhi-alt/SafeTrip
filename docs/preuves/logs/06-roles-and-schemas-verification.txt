@@ -1,0 +1,69 @@
+=== POSTGRESQL TABLES & OWNERS ===
+contacts -> owner=safetrip_owner
+expense_shares -> owner=safetrip_owner
+expenses -> owner=safetrip_owner
+finance_outbox -> owner=safetrip_owner
+invitations -> owner=safetrip_owner
+payments -> owner=safetrip_owner
+trip_members -> owner=safetrip_owner
+trips -> owner=safetrip_owner
+users -> owner=safetrip_owner
+
+=== POSTGRESQL ROLE GRANTS SUMMARY ===
+safetrip_app | contacts | DELETE,INSERT,SELECT
+safetrip_app | expense_shares | DELETE,INSERT,SELECT,UPDATE
+safetrip_app | expenses | INSERT,SELECT,UPDATE
+safetrip_app | finance_outbox | INSERT,SELECT,UPDATE
+safetrip_app | invitations | INSERT,SELECT,UPDATE
+safetrip_app | payments | INSERT,SELECT,UPDATE
+safetrip_app | trip_members | INSERT,SELECT,UPDATE
+safetrip_app | trips | INSERT,SELECT,UPDATE
+safetrip_app | users | INSERT,SELECT,UPDATE
+safetrip_owner | contacts | DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+safetrip_owner | expense_shares | DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+safetrip_owner | expenses | DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+safetrip_owner | finance_outbox | DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+safetrip_owner | invitations | DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+safetrip_owner | payments | DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+safetrip_owner | trip_members | DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+safetrip_owner | trips | DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+safetrip_owner | users | DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+safetrip_readonly | contacts | SELECT
+safetrip_readonly | expense_shares | SELECT
+safetrip_readonly | expenses | SELECT
+safetrip_readonly | finance_outbox | SELECT
+safetrip_readonly | invitations | SELECT
+safetrip_readonly | payments | SELECT
+safetrip_readonly | trip_members | SELECT
+safetrip_readonly | trips | SELECT
+safetrip_readonly | users | SELECT
+
+=== POSTGRESQL NEGATIVE PRIVILEGE TESTS ===
+safetrip_app DROP TABLE users: status=3 -> ERROR:  must be owner of table users
+safetrip_app CREATE TABLE: status=3 -> ERROR:  permission denied for schema public
+safetrip_app DELETE FROM trips: status=3 -> ERROR:  permission denied for table trips
+safetrip_app DELETE FROM expenses: status=3 -> ERROR:  permission denied for table expenses
+safetrip_app DELETE FROM payments: status=3 -> ERROR:  permission denied for table payments
+safetrip_readonly INSERT users: status=3 -> ERROR:  permission denied for table users
+safetrip_repl SELECT users: status=2 -> psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  permission denied for database "safetrip"
+
+=== POSTGRESQL CONSTRAINTS & APP CRUD TEST (ROLLED BACK) ===
+NOTICE:  CHECK PASS: duplicate email rejected (23505)
+NOTICE:  CHECK PASS: end_date < start_date rejected (23514)
+NOTICE:  CHECK PASS: self-contact rejected (23514)
+NOTICE:  CHECK PASS: zero expense rejected (23514)
+NOTICE:  CHECK PASS: self-payment rejected (23514)
+tables_clean_users=0
+
+=== MONGODB ROLE, VALIDATOR & INDEX TESTS ===
+safetrip_app collections: finance_journal, itineraries, trip_details
+trip_details indexes: _id_, uq_trip_details_tripId
+itineraries indexes: _id_, idx_itineraries_tripId
+finance_journal indexes: _id_, uq_finance_journal_eventId, idx_finance_journal_tripId_at
+CHECK PASS: duplicate trip_details tripId rejected (11000)
+CHECK PASS: invalid itinerary version=0 rejected (121)
+CHECK PASS: valid itinerary insert/delete succeeded
+CHECK PASS: safetrip_app dropDatabase refused (Unauthorized)
+CHECK PASS: safetrip_app createUser refused (Unauthorized)
+CHECK PASS: safetrip_reader read count=0
+CHECK PASS: safetrip_reader write refused (Unauthorized)

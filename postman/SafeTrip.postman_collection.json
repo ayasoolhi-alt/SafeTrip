@@ -1,0 +1,589 @@
+{
+  "info": {
+    "name": "SafeTrip API (Core + Inas M1/M2 + Aya M3/M4)",
+    "_postman_id": "a7b6c5d4-3210-4f8e-9abc-1234567890ab",
+    "description": "Collection Postman officielle SafeTrip pour le noyau commun (/api/health) et les lots fonctionnels Inas (M1 Authentification & Profil, M2 Voyages) et Aya (M3 Participants & Invitations, M4 Itinéraires, Étapes, Activités & Notes). Note : les routes financières M5/M6 relèvent du lot de Malak.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:3000" },
+    { "key": "tripId", "value": "" },
+    { "key": "itineraryId", "value": "" },
+    { "key": "stepId", "value": "" },
+    { "key": "activityId", "value": "" },
+    { "key": "noteId", "value": "" },
+    { "key": "inviteCode", "value": "" },
+    { "key": "invitationId", "value": "" },
+    { "key": "contactUserId", "value": "" },
+    { "key": "memberUserId", "value": "" },
+    { "key": "itineraryVersion", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "00 - Core & Santé",
+      "item": [
+        {
+          "name": "GET /api/health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('All 3 DBs up', () => {",
+                  "  pm.expect(body.data.databases.postgres).to.eql('up');",
+                  "  pm.expect(body.data.databases.mongo).to.eql('up');",
+                  "  pm.expect(body.data.databases.redis).to.eql('up');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - Inas M1 : Authentification & Profil",
+      "item": [
+        {
+          "name": "POST /api/auth/register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Inas Demo\",\n  \"email\": \"inas.postman@safetrip.test\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        {
+          "name": "POST /api/auth/login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('User sans hash', () => pm.expect(pm.response.json().data.passwordHash).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"inas.postman@safetrip.test\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "GET /api/users/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/me"
+          }
+        },
+        {
+          "name": "PUT /api/users/me",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Inas Postman Modifié\",\n  \"phone\": \"+212600000099\"\n}"
+            },
+            "url": "{{baseUrl}}/api/users/me"
+          }
+        },
+        {
+          "name": "POST /api/auth/logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Inas M2 : Voyages & Détails MongoDB",
+      "item": [
+        {
+          "name": "POST /api/trips (Créer un voyage)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.id) { pm.collectionVariables.set('tripId', body.data.id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Circuit Marrakech Postman\",\n  \"destination\": \"Marrakech & Atlas\",\n  \"startDate\": \"2027-11-10\",\n  \"endDate\": \"2027-11-16\",\n  \"budgetCents\": 320000,\n  \"currency\": \"MAD\",\n  \"description\": \"Voyage de validation M2 via Postman\"\n}"
+            },
+            "url": "{{baseUrl}}/api/trips"
+          }
+        },
+        {
+          "name": "GET /api/trips (Liste & filtres)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips?period=upcoming&page=1&limit=12"
+          }
+        },
+        {
+          "name": "GET /api/trips/{{tripId}} (Détail + Cache Redis)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}"
+          }
+        },
+        {
+          "name": "PUT /api/trips/{{tripId}} (Modifier voyage)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Circuit Marrakech & Ourika\",\n  \"destination\": \"Marrakech & Atlas\",\n  \"startDate\": \"2027-11-10\",\n  \"endDate\": \"2027-11-17\",\n  \"budgetCents\": 350000,\n  \"currency\": \"MAD\",\n  \"description\": \"Voyage mis à jour (invalide cache:trip)\"\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}"
+          }
+        },
+        {
+          "name": "PUT /api/trips/{{tripId}}/details (Détails MongoDB)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tags\": [\"montagne\", \"gastronomie\"],\n  \"practicalInfo\": {\n    \"transport\": \"Train ONCF + Minibus\",\n    \"hebergement\": \"Riad Médina\"\n  },\n  \"checklist\": [\n    { \"label\": \"Pièce d'identité\", \"done\": true },\n    { \"label\": \"Crème solaire\", \"done\": false }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/details"
+          }
+        },
+        {
+          "name": "DELETE /api/trips/{{tripId}} (Suppression logique)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Aya M3 : Contacts, Participants & Invitations",
+      "item": [
+        {
+          "name": "POST /api/contacts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.userId) { pm.collectionVariables.set('contactUserId', body.data.userId); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"aya.postman@safetrip.test\"\n}"
+            },
+            "url": "{{baseUrl}}/api/contacts"
+          }
+        },
+        {
+          "name": "GET /api/contacts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/contacts"
+          }
+        },
+        {
+          "name": "DELETE /api/contacts/{{contactUserId}}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/contacts/{{contactUserId}}"
+          }
+        },
+        {
+          "name": "GET /api/trips/{{tripId}}/members",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/members"
+          }
+        },
+        {
+          "name": "POST /api/trips/{{tripId}}/invitations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "if (body.data) {",
+                  "  if (body.data.code) pm.collectionVariables.set('inviteCode', body.data.code);",
+                  "  if (body.data.id) pm.collectionVariables.set('invitationId', body.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"aya.postman@safetrip.test\",\n  \"ttlHours\": 24\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/invitations"
+          }
+        },
+        {
+          "name": "GET /api/trips/{{tripId}}/invitations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/invitations"
+          }
+        },
+        {
+          "name": "POST /api/invitations/verify",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{inviteCode}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/invitations/verify"
+          }
+        },
+        {
+          "name": "POST /api/invitations/accept",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{inviteCode}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/invitations/accept"
+          }
+        },
+        {
+          "name": "POST /api/invitations/refuse",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{inviteCode}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/invitations/refuse"
+          }
+        },
+        {
+          "name": "DELETE /api/trips/{{tripId}}/invitations/{{invitationId}}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/invitations/{{invitationId}}"
+          }
+        },
+        {
+          "name": "DELETE /api/trips/{{tripId}}/members/{{memberUserId}} (Statut LEFT)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/members/{{memberUserId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Aya M4 : Itinéraires, Étapes, Activités & Notes",
+      "item": [
+        {
+          "name": "POST /api/trips/{{tripId}}/itineraries",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.id) {",
+                  "  pm.collectionVariables.set('itineraryId', body.data.id);",
+                  "  pm.collectionVariables.set('itineraryVersion', String(body.data.version));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Itinéraire Principal\"\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries"
+          }
+        },
+        {
+          "name": "GET /api/trips/{{tripId}}/itineraries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries"
+          }
+        },
+        {
+          "name": "PUT /api/trips/{{tripId}}/itineraries/{{itineraryId}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.version) pm.collectionVariables.set('itineraryVersion', String(body.data.version));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Itinéraire Découverte Atlas\",\n  \"version\": {{itineraryVersion}}\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries/{{itineraryId}}"
+          }
+        },
+        {
+          "name": "POST .../steps (Ajouter une étape)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "if (body.data) {",
+                  "  pm.collectionVariables.set('itineraryVersion', String(body.data.version));",
+                  "  if (body.data.steps && body.data.steps.length > 0) {",
+                  "    pm.collectionVariables.set('stepId', body.data.steps[0].stepId);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2027-11-11\",\n  \"title\": \"Vallée de l'Ourika\",\n  \"place\": \"Setti Fatma\",\n  \"version\": {{itineraryVersion}}\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries/{{itineraryId}}/steps"
+          }
+        },
+        {
+          "name": "PUT .../steps/{{stepId}} (Modifier une étape)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.version) pm.collectionVariables.set('itineraryVersion', String(body.data.version));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2027-11-12\",\n  \"title\": \"Vallée de l'Ourika (Modifiée)\",\n  \"place\": \"Setti Fatma\",\n  \"version\": {{itineraryVersion}}\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries/{{itineraryId}}/steps/{{stepId}}"
+          }
+        },
+        {
+          "name": "POST .../activities (Ajouter une activité)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "if (body.data) {",
+                  "  pm.collectionVariables.set('itineraryVersion', String(body.data.version));",
+                  "  const step = (body.data.steps || []).find((s) => s.stepId === pm.collectionVariables.get('stepId'));",
+                  "  if (step && step.activities && step.activities.length > 0) {",
+                  "    pm.collectionVariables.set('activityId', step.activities[0].activityId);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"start\": \"09:30\",\n  \"end\": \"12:00\",\n  \"title\": \"Randonnée cascades\",\n  \"description\": \"Prévoir chaussures de marche\",\n  \"version\": {{itineraryVersion}}\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries/{{itineraryId}}/steps/{{stepId}}/activities"
+          }
+        },
+        {
+          "name": "PUT .../activities/{{activityId}} (Modifier une activité)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.version) pm.collectionVariables.set('itineraryVersion', String(body.data.version));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"start\": \"10:00\",\n  \"end\": \"12:30\",\n  \"title\": \"Randonnée aux 7 cascades\",\n  \"description\": \"Avec guide local\",\n  \"version\": {{itineraryVersion}}\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries/{{itineraryId}}/steps/{{stepId}}/activities/{{activityId}}"
+          }
+        },
+        {
+          "name": "DELETE .../activities/{{activityId}}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries/{{itineraryId}}/steps/{{stepId}}/activities/{{activityId}}?version={{itineraryVersion}}"
+          }
+        },
+        {
+          "name": "POST .../notes (Ajouter une note)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "if (body.data) {",
+                  "  pm.collectionVariables.set('itineraryVersion', String(body.data.version));",
+                  "  if (body.data.notes && body.data.notes.length > 0) {",
+                  "    pm.collectionVariables.set('noteId', body.data.notes[body.data.notes.length - 1].noteId);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Réserver les billets avant 18h\",\n  \"version\": {{itineraryVersion}}\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries/{{itineraryId}}/notes"
+          }
+        },
+        {
+          "name": "PUT .../notes/{{noteId}} (Modifier une note)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Billets confirmés pour 09h30\",\n  \"version\": {{itineraryVersion}}\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries/{{itineraryId}}/notes/{{noteId}}"
+          }
+        },
+        {
+          "name": "DELETE .../notes/{{noteId}}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries/{{itineraryId}}/notes/{{noteId}}?version={{itineraryVersion}}"
+          }
+        },
+        {
+          "name": "DELETE .../steps/{{stepId}}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries/{{itineraryId}}/steps/{{stepId}}?version={{itineraryVersion}}"
+          }
+        },
+        {
+          "name": "DELETE /api/trips/{{tripId}}/itineraries/{{itineraryId}}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries/{{itineraryId}}?version={{itineraryVersion}}"
+          }
+        }
+      ]
+    }
+  ]
+}

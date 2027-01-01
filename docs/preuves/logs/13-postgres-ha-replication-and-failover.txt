@@ -1,0 +1,113 @@
+=== 1. START POSTGRESQL HA STACK ===
+ Container safetrip-pg-primary Starting 
+ Container safetrip-pg-primary Started 
+ Container safetrip-pg-primary Waiting 
+ Container safetrip-pg-primary Healthy 
+ Container safetrip-pg-replica Starting 
+ Container safetrip-pg-replica Started 
+ Container safetrip-pg-primary Waiting 
+ Container safetrip-pg-replica Waiting 
+ Container safetrip-pg-primary Healthy 
+ Container safetrip-pg-replica Healthy
+exitCode=0
+
+=== 2. CONTAINERS AND MEMORY ===
+NAME                  MEM USAGE / LIMIT     MEM %
+safetrip-pg-primary   20.15MiB / 2.779GiB   0.71%
+safetrip-pg-replica   19.08MiB / 2.779GiB   0.67%
+exitCode=0
+
+=== 3. PRIMARY pg_stat_replication ===
+ client_addr |    usename    |   state   | sync_state | write_lsn | replay_lsn 
+-------------+---------------+-----------+------------+-----------+------------
+ 172.20.0.3  | safetrip_repl | streaming | async      | 0/30543A8 | 0/30543A8
+(1 row)
+exitCode=0
+
+=== 4. REPLICA RECOVERY STATUS BEFORE PROMOTION ===
+ pg_is_in_recovery 
+-------------------
+ t
+(1 row)
+exitCode=0
+
+=== 5. INSERT VIA safetrip_app ON PRIMARY & VERIFY REPLICATION ON STANDBY ===
+SET
+                  id                  |      name       |             email             
+--------------------------------------+-----------------+-------------------------------
+ 23d7694a-f3b9-438a-9965-1051e95176c3 | Inas HA Primary | inas-ha-primary@safetrip.test
+(1 row)
+
+INSERT 0 1
+RESET
+exitCode=0
+
+=== 6. VERIFY ROW VISIBLE ON STANDBY ===
+                  id                  |      name       |             email             
+--------------------------------------+-----------------+-------------------------------
+ 23d7694a-f3b9-438a-9965-1051e95176c3 | Inas HA Primary | inas-ha-primary@safetrip.test
+(1 row)
+exitCode=0
+
+=== 7. VERIFY STANDBY REJECTS WRITES WHILE IN RECOVERY ===
+SET
+ERROR:  cannot execute INSERT in a read-only transaction
+exitCode=1
+
+=== 8. SIMULATE PRIMARY FAILURE (STOP pg-primary) & READ SURVIVAL ON REPLICA ===
+ Container safetrip-pg-primary Stopping 
+ Container safetrip-pg-primary Stopped
+exitCode=0
+
+=== 9. READ EXISTING DATA ON STANDBY AFTER PRIMARY STOPPED ===
+                  id                  |      name       |             email             
+--------------------------------------+-----------------+-------------------------------
+ 23d7694a-f3b9-438a-9965-1051e95176c3 | Inas HA Primary | inas-ha-primary@safetrip.test
+(1 row)
+exitCode=0
+
+=== 10. MANUAL PROMOTION OF REPLICA (pg_promote) & WRITE AS safetrip_app ===
+ pg_promote 
+------------
+ t
+(1 row)
+
+ pg_is_in_recovery 
+-------------------
+ f
+(1 row)
+
+SET
+                  id                  |          name          |             email              
+--------------------------------------+------------------------+--------------------------------
+ e1c07212-b8f9-4934-b0d6-26d92223b890 | Inas HA Promoted Write | inas-ha-promoted@safetrip.test
+(1 row)
+
+INSERT 0 1
+RESET
+          name          |             email              
+------------------------+--------------------------------
+ Inas HA Primary        | inas-ha-primary@safetrip.test
+ Inas HA Promoted Write | inas-ha-promoted@safetrip.test
+(2 rows)
+exitCode=0
+
+=== 11. STOP POSTGRESQL HA CONTAINERS (PRESERVING VOLUMES) ===
+ Container safetrip-pg-replica Stopping 
+ Container safetrip-pg-replica Stopped 
+ Container safetrip-pg-primary Stopping 
+ Container safetrip-pg-primary Stopped
+exitCode=0
+
+=== 12. HA CONTAINERS & VOLUMES STATUS ===
+NAMES                 STATUS
+safetrip-pg-primary   Exited (0) 4 seconds ago
+safetrip-pg-replica   Exited (0) Less than a second ago
+exitCode=0
+
+=== 13. HA VOLUMES INTACT ===
+VOLUME NAME            DRIVER
+ha_pgdata_ha_primary   local
+ha_pgdata_ha_replica   local
+exitCode=0
+

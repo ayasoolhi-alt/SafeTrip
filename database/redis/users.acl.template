@@ -1,0 +1,4 @@
+user default off
+user __REDIS_USER__ on #__REDIS_PASSWORD_SHA256__ ~sess:* ~rl:* ~inv:* ~cache:* ~idem:* -@all +get +set +mget +del +unlink +exists +expire +pexpire +ttl +pttl +incr +decr +ping +info +auth +hello +quit
+user __REDIS_MONITOR_USER__ on #__REDIS_MONITOR_PASSWORD_SHA256__ -@all +info +ping +role +auth +hello +quit
+user __REDIS_REPL_USER__ on #__REDIS_REPL_PASSWORD_SHA256__ -@all +psync +replconf +ping +role +auth +hello +quit

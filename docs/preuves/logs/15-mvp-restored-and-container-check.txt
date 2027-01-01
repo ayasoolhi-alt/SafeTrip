@@ -1,0 +1,103 @@
+=== 1. START CONTAINERIZED BACKEND (--profile app) ===
+#1 [internal] load local bake definitions
+#1 reading from stdin 538B 0.2s done
+#1 DONE 0.2s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 754B 0.2s done
+#2 DONE 0.2s
+
+#3 [internal] load metadata for docker.io/library/node:22-bookworm-slim
+#3 DONE 2.4s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 136B 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [1/7] FROM docker.io/library/node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
+#6 resolve docker.io/library/node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e 0.1s done
+#6 DONE 0.1s
+
+#5 [internal] load build context
+#5 transferring context: 4.43kB 0.1s done
+#5 DONE 0.1s
+
+#7 [2/7] WORKDIR /app
+#7 CACHED
+
+#8 [3/7] COPY backend/package*.json ./backend/
+#8 CACHED
+
+#9 [4/7] RUN if [ -f backend/package-lock.json ]; then       npm ci --omit=dev --prefix backend;     else       npm install --omit=dev --prefix backend;     fi && chown -R node:node /app
+#9 CACHED
+
+#10 [5/7] COPY --chown=node:node backend/src ./backend/src
+#10 CACHED
+
+#11 [6/7] COPY --chown=node:node frontend ./frontend
+#11 CACHED
+
+#12 [7/7] WORKDIR /app/backend
+#12 CACHED
+
+#13 exporting to image
+#13 exporting layers 0.0s done
+#13 exporting manifest sha256:c5d49d0abf6c742d25f89ed7132e52063963ab48f906017dd899f0abc2af6073 0.0s done
+#13 exporting config sha256:a3ffe920196c10907d057761b96d9501a57cb52fd4450332e199ebc29f3248c9
+#13 exporting config sha256:a3ffe920196c10907d057761b96d9501a57cb52fd4450332e199ebc29f3248c9 0.0s done
+#13 exporting attestation manifest sha256:ac3bac589be281369ca6631c598ec86d3141427af0a04e10b064161bda4014cf 0.0s done
+#13 exporting manifest list sha256:f9e36d2415aafd025d25e7b53bdf5f1c49a895564d61b7e5ccba88c72c2cadd7
+#13 exporting manifest list sha256:f9e36d2415aafd025d25e7b53bdf5f1c49a895564d61b7e5ccba88c72c2cadd7 0.0s done
+#13 naming to docker.io/library/safetrip-backend:latest done
+#13 unpacking to docker.io/library/safetrip-backend:latest 0.0s done
+#13 DONE 0.4s
+
+#14 resolving provenance for metadata file
+#14 DONE 0.2s
+ Image safetrip-backend Building 
+ Image safetrip-backend Built 
+ Container safetrip-mongo Running 
+ Container safetrip-redis Running 
+ Container safetrip-postgres Running 
+ Container safetrip-backend Creating 
+ Container safetrip-backend Created 
+ Container safetrip-mongo Waiting 
+ Container safetrip-postgres Waiting 
+ Container safetrip-redis Waiting 
+ Container safetrip-redis Healthy 
+ Container safetrip-mongo Healthy 
+ Container safetrip-postgres Healthy 
+ Container safetrip-backend Starting 
+ Container safetrip-backend Started 
+ Container safetrip-postgres Waiting 
+ Container safetrip-mongo Waiting 
+ Container safetrip-redis Waiting 
+ Container safetrip-backend Waiting 
+ Container safetrip-redis Healthy 
+ Container safetrip-postgres Healthy 
+ Container safetrip-mongo Healthy 
+ Container safetrip-backend Healthy
+exitCode=0
+
+=== 2. CONTAINERS STATUS ===
+NAME                IMAGE              COMMAND                  SERVICE    CREATED             STATUS                   PORTS
+safetrip-backend    safetrip-backend   "docker-entrypoint.s…"   backend    8 seconds ago       Up 7 seconds (healthy)   127.0.0.1:3000->3000/tcp
+safetrip-mongo      mongo:7            "sh /usr/local/bin/m…"   mongo      3 minutes ago       Up 3 minutes (healthy)   127.0.0.1:27018->27017/tcp
+safetrip-postgres   postgres:16        "docker-entrypoint.s…"   postgres   About an hour ago   Up 3 minutes (healthy)   127.0.0.1:5433->5432/tcp
+safetrip-redis      redis:7.4          "sh /usr/local/bin/r…"   redis      About an hour ago   Up 3 minutes (healthy)   127.0.0.1:6379->6379/tcp
+exitCode=0
+
+=== 3. MEMORY USAGE (ALL 4 SERVICES) ===
+NAME                MEM USAGE / LIMIT     MEM %
+safetrip-backend    79.32MiB / 2.779GiB   2.79%
+safetrip-mongo      189.1MiB / 2.779GiB   6.64%
+safetrip-redis      10.27MiB / 2.779GiB   0.36%
+safetrip-postgres   28.03MiB / 2.779GiB   0.98%
+exitCode=0
+
+=== 4. LIVE CONTAINERIZED HTTP PROBE (http://127.0.0.1:3000) ===
+GET /api/health -> 200 {"data":{"status":"ok","databases":{"postgres":"up","mongo":"up","redis":"up"}}}
+GET /index.html -> 200 text/html; charset=UTF-8

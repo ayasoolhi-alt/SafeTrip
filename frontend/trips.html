@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SafeTrip — Mes voyages</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <header id="app-navbar"></header>
+  <main class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+      <h1 class="h3 mb-0">Mes voyages</h1>
+      <div class="d-flex gap-2">
+        <select id="trips-period" class="form-select form-select-sm" style="width:auto">
+          <option value="all">Tous</option>
+          <option value="upcoming">À venir</option>
+          <option value="past">Passés</option>
+        </select>
+        <a class="btn btn-primary btn-sm" href="/trip-form.html">+ Nouveau voyage</a>
+      </div>
+    </div>
+    <div id="trips-alert"></div>
+    <div id="trips-grid" class="row g-3"></div>
+    <div class="d-flex justify-content-between align-items-center mt-4" id="trips-pagination"></div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/common/dom.js"></script>
+  <script src="/js/common/api.js"></script>
+  <script src="/js/common/navbar.js"></script>
+  <script src="/js/inas/trips.js"></script>
+</body>
+</html>

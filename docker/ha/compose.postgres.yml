@@ -1,0 +1,95 @@
+# Inas (IN-08) - PostgreSQL 16 Streaming Replication HA Topology (Primary + Standby)
+# Usage from repository root:
+#   docker compose --env-file .env -f docker/ha/compose.postgres.yml up -d
+# Verification:
+#   docker exec safetrip-pg-primary psql -U "$POSTGRES_USER" -d safetrip -c "SELECT client_addr, state, sync_state FROM pg_stat_replication;"
+#   docker exec safetrip-pg-replica psql -U "$POSTGRES_USER" -d safetrip -c "SELECT pg_is_in_recovery();"
+# Manual failover simulation:
+#   docker compose --env-file .env -f docker/ha/compose.postgres.yml stop pg-primary
+#   docker exec safetrip-pg-replica psql -U "$POSTGRES_USER" -d safetrip -c "SELECT pg_promote();"
+
+services:
+  pg-primary:
+    image: postgres:16
+    container_name: safetrip-pg-primary
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        rm -f /docker-entrypoint-initdb.d/*
+        ln -sf /opt/pg-init/*.sql /docker-entrypoint-initdb.d/
+        ln -sf /usr/local/bin/pg-ha-primary-init.sh /docker-entrypoint-initdb.d/99-ha-repl.sh
+        exec docker-entrypoint.sh postgres -c wal_level=replica -c max_wal_senders=10 -c max_replication_slots=10 -c hot_standby=on
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-safetrip}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      PG_OWNER_PASSWORD: ${PG_OWNER_PASSWORD:?PG_OWNER_PASSWORD is required}
+      PG_PASSWORD: ${PGPASSWORD:?PGPASSWORD is required}
+      PG_READONLY_PASSWORD: ${PG_READONLY_PASSWORD:?PG_READONLY_PASSWORD is required}
+      PG_REPL_USER: ${PG_REPL_USER:-safetrip_repl}
+      PG_REPL_PASSWORD: ${PG_REPL_PASSWORD:?PG_REPL_PASSWORD is required}
+    ports:
+      - "127.0.0.1:${PG_HA_PRIMARY_PORT:-5443}:5432"
+    volumes:
+      - pgdata_ha_primary:/var/lib/postgresql/data
+      - ../../database/postgres:/opt/pg-init:ro
+      - ../../scripts/pg-ha-primary-init.sh:/usr/local/bin/pg-ha-primary-init.sh:ro
+    networks:
+      - safetrip-pg-ha-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  pg-replica:
+    image: postgres:16
+    container_name: safetrip-pg-replica
+    restart: unless-stopped
+    depends_on:
+      pg-primary:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        if [ ! -s /var/lib/postgresql/data/PG_VERSION ]; then
+          rm -rf /var/lib/postgresql/data/*
+          PGPASSWORD="$$PG_REPL_PASSWORD" pg_basebackup \
+            -h pg-primary \
+            -p 5432 \
+            -U "$$PG_REPL_USER" \
+            -D /var/lib/postgresql/data \
+            -Fp -Xs -R -P
+          chown -R postgres:postgres /var/lib/postgresql/data
+          chmod 700 /var/lib/postgresql/data
+        fi
+        exec docker-entrypoint.sh postgres -c hot_standby=on
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-safetrip}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      PG_REPL_USER: ${PG_REPL_USER:-safetrip_repl}
+      PG_REPL_PASSWORD: ${PG_REPL_PASSWORD:?PG_REPL_PASSWORD is required}
+    ports:
+      - "127.0.0.1:${PG_HA_REPLICA_PORT:-5444}:5432"
+    volumes:
+      - pgdata_ha_replica:/var/lib/postgresql/data
+    networks:
+      - safetrip-pg-ha-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+volumes:
+  pgdata_ha_primary:
+  pgdata_ha_replica:
+
+networks:
+  safetrip-pg-ha-net:

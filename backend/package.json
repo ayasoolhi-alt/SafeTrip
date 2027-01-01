@@ -1,0 +1,24 @@
+{
+  "name": "safetrip-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SafeTrip collaborative travel management backend",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "ioredis": "^6.2.0",
+    "mongodb": "^8.0.0",
+    "pg": "^8.23.1"
+  }
+}

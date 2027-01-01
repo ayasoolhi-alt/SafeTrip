@@ -1,0 +1,29 @@
+> safetrip-backend@1.0.0 test
+> node --test
+
+TAP version 13
+ok 1 - Modules M3 & M4 (Aya): Members, Invitations & Itineraries (1/1 passed)
+ok 2 - Core backend & middleware integration (6/6 passed)
+ok 3 - Modules M1 & M2 (Inas): Auth, Profile & Trips (2/2 passed)
+ok 4 - Modules M5 & M6 (Malak): Expenses, Splits, Balances, Payments, Concurrency & Outbox (1/1 passed)
+1..4
+# tests 10
+# suites 4
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4588.7065
+
+=== Fixture & Outbox Replay Scripts ===
+Fixtures créées dans les trois bases : {
+  tripId: '876cd220-e15f-4839-be3b-0ee63e5738e8',
+  users: [
+    'inas.demo@safetrip.local',
+    'aya.demo@safetrip.local',
+    'malak.demo@safetrip.local'
+  ],
+  sessionsCreated: 3
+}
+Rejeu outbox terminé : 0 événement(s) synchronisé(s).

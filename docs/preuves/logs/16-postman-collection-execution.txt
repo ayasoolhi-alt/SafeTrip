@@ -1,0 +1,41 @@
+200 | GET    | /api/health | GET /api/health
+201 | POST   | /api/auth/register | POST /api/auth/register
+200 | POST   | /api/auth/login | POST /api/auth/login
+200 | GET    | /api/users/me | GET /api/users/me
+200 | PUT    | /api/users/me | PUT /api/users/me
+201 | POST   | /api/trips | POST /api/trips (Créer un voyage)
+200 | GET    | /api/trips?period=upcoming&page=1&limit=12 | GET /api/trips (Liste & filtres)
+200 | GET    | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5 | GET /api/trips/{{tripId}} (Détail + Cache Redis)
+200 | PUT    | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5 | PUT /api/trips/{{tripId}} (Modifier voyage)
+200 | PUT    | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/details | PUT /api/trips/{{tripId}}/details (Détails MongoDB)
+201 | POST   | /api/contacts | POST /api/contacts
+200 | GET    | /api/contacts | GET /api/contacts
+200 | GET    | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/members | GET /api/trips/{{tripId}}/members
+201 | POST   | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/invitations | POST /api/trips/{{tripId}}/invitations
+200 | GET    | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/invitations | GET /api/trips/{{tripId}}/invitations
+200 | POST   | /api/invitations/verify | POST /api/invitations/verify
+200 | POST   | /api/invitations/accept | POST /api/invitations/accept
+201 | POST   | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/itineraries | POST /api/trips/{{tripId}}/itineraries
+200 | GET    | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/itineraries | GET /api/trips/{{tripId}}/itineraries
+200 | PUT    | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/itineraries/6b382243faa85ddd9d4f7490 | PUT /api/trips/{{tripId}}/itineraries/{{itineraryId}}
+201 | POST   | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/itineraries/6b382243faa85ddd9d4f7490/steps | POST .../steps (Ajouter une étape)
+200 | PUT    | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/itineraries/6b382243faa85ddd9d4f7490/steps/606ff290-1742-4a3f-a441-2ab3c5ec8ef9 | PUT .../steps/{{stepId}} (Modifier une étape)
+201 | POST   | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/itineraries/6b382243faa85ddd9d4f7490/steps/606ff290-1742-4a3f-a441-2ab3c5ec8ef9/activities | POST .../activities (Ajouter une activité)
+200 | PUT    | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/itineraries/6b382243faa85ddd9d4f7490/steps/606ff290-1742-4a3f-a441-2ab3c5ec8ef9/activities/5a63c0f5-0a19-4c9d-a311-5dd90a178b6c | PUT .../activities/{{activityId}} (Modifier une activité)
+201 | POST   | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/itineraries/6b382243faa85ddd9d4f7490/notes | POST .../notes (Ajouter une note)
+200 | PUT    | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/itineraries/6b382243faa85ddd9d4f7490/notes/4fc75812-a136-4191-a9ad-e018b347a029 | PUT .../notes/{{noteId}} (Modifier une note)
+200 | DELETE | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/itineraries/6b382243faa85ddd9d4f7490/notes/4fc75812-a136-4191-a9ad-e018b347a029?version=8 | DELETE .../notes/{{noteId}}
+200 | DELETE | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/itineraries/6b382243faa85ddd9d4f7490/steps/606ff290-1742-4a3f-a441-2ab3c5ec8ef9/activities/5a63c0f5-0a19-4c9d-a311-5dd90a178b6c?version=9 | DELETE .../activities/{{activityId}}
+200 | DELETE | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/itineraries/6b382243faa85ddd9d4f7490/steps/606ff290-1742-4a3f-a441-2ab3c5ec8ef9?version=10 | DELETE .../steps/{{stepId}}
+204 | DELETE | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/itineraries/6b382243faa85ddd9d4f7490?version=11 | DELETE /api/trips/{{tripId}}/itineraries/{{itineraryId}}
+204 | DELETE | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/members/5fbf2447-0839-4536-8a5a-7ec46d73993f | DELETE /api/trips/{{tripId}}/members/{{memberUserId}} (Statut LEFT)
+201 | POST   | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/invitations | POST /api/trips/{{tripId}}/invitations
+200 | POST   | /api/invitations/refuse | POST /api/invitations/refuse
+201 | POST   | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/invitations | POST /api/trips/{{tripId}}/invitations
+204 | DELETE | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5/invitations/027cf40a-6433-4e3d-b825-90025d8529a5 | DELETE /api/trips/{{tripId}}/invitations/{{invitationId}}
+204 | DELETE | /api/contacts/5fbf2447-0839-4536-8a5a-7ec46d73993f | DELETE /api/contacts/{{contactUserId}}
+204 | DELETE | /api/trips/279c6a14-3850-42ef-a968-1e27bfe409a5 | DELETE /api/trips/{{tripId}} (Suppression logique)
+204 | POST   | /api/auth/logout | POST /api/auth/logout
+204 | POST   | /api/auth/logout | POST /api/auth/logout
+
+POSTMAN_COLLECTION_VERIFIED totalRequests=39 folders=5

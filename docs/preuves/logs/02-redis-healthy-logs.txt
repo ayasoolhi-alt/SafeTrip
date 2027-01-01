@@ -1,0 +1,30 @@
+safetrip-redis  | 1:M 01 Jan 2027 19:54:15.160 * monotonic clock: POSIX clock_gettime
+safetrip-redis  | 1:M 01 Jan 2027 19:54:15.166 * Running mode=standalone, port=6379.
+safetrip-redis  | 1:M 01 Jan 2027 19:54:15.169 # Aborting Redis startup because of ACL errors: /tmp/users.acl:1 should start with user keyword followed by the username. /tmp/users.acl:2 should start with user keyword followed by the username. WARNING: ACL errors detected, no change to the previously active ACL rules was performed
+safetrip-redis  | 1:C 01 Jan 2027 19:55:17.493 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+safetrip-redis  | 1:C 01 Jan 2027 19:55:17.497 * Redis version=7.4.12, bits=64, commit=00000000, modified=0, pid=1, just started
+safetrip-redis  | 1:C 01 Jan 2027 19:55:17.497 * Configuration loaded
+safetrip-redis  | 1:M 01 Jan 2027 19:55:17.500 * monotonic clock: POSIX clock_gettime
+safetrip-redis  | 1:M 01 Jan 2027 19:55:17.509 * Running mode=standalone, port=6379.
+safetrip-redis  | 1:M 01 Jan 2027 19:55:17.517 # Aborting Redis startup because of ACL errors: /tmp/users.acl:1 should start with user keyword followed by the username. /tmp/users.acl:2 should start with user keyword followed by the username. WARNING: ACL errors detected, no change to the previously active ACL rules was performed
+safetrip-redis  | 1:C 01 Jan 2027 19:56:19.668 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+safetrip-redis  | 1:C 01 Jan 2027 19:56:19.668 * Redis version=7.4.12, bits=64, commit=00000000, modified=0, pid=1, just started
+safetrip-redis  | 1:C 01 Jan 2027 19:56:19.668 * Configuration loaded
+safetrip-redis  | 1:M 01 Jan 2027 19:56:19.671 * monotonic clock: POSIX clock_gettime
+safetrip-redis  | 1:M 01 Jan 2027 19:56:19.680 * Running mode=standalone, port=6379.
+safetrip-redis  | 1:M 01 Jan 2027 19:56:19.682 # Aborting Redis startup because of ACL errors: /tmp/users.acl:1 should start with user keyword followed by the username. /tmp/users.acl:2 should start with user keyword followed by the username. WARNING: ACL errors detected, no change to the previously active ACL rules was performed
+safetrip-redis  | 1:C 01 Jan 2027 19:57:21.160 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+safetrip-redis  | 1:C 01 Jan 2027 19:57:21.160 * Redis version=7.4.12, bits=64, commit=00000000, modified=0, pid=1, just started
+safetrip-redis  | 1:C 01 Jan 2027 19:57:21.160 * Configuration loaded
+safetrip-redis  | 1:M 01 Jan 2027 19:57:21.161 * monotonic clock: POSIX clock_gettime
+safetrip-redis  | 1:M 01 Jan 2027 19:57:21.166 * Running mode=standalone, port=6379.
+safetrip-redis  | 1:M 01 Jan 2027 19:57:21.167 # Aborting Redis startup because of ACL errors: /tmp/users.acl:1 should start with user keyword followed by the username. /tmp/users.acl:2 should start with user keyword followed by the username. WARNING: ACL errors detected, no change to the previously active ACL rules was performed
+safetrip-redis  | 1:C 01 Jan 2027 19:58:22.237 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+safetrip-redis  | 1:C 01 Jan 2027 19:58:22.237 * Redis version=7.4.12, bits=64, commit=00000000, modified=0, pid=1, just started
+safetrip-redis  | 1:C 01 Jan 2027 19:58:22.237 * Configuration loaded
+safetrip-redis  | 1:M 01 Jan 2027 19:58:22.238 * monotonic clock: POSIX clock_gettime
+safetrip-redis  | 1:M 01 Jan 2027 19:58:22.244 * Running mode=standalone, port=6379.
+safetrip-redis  | 1:M 01 Jan 2027 19:58:22.256 * Server initialized
+safetrip-redis  | 1:M 01 Jan 2027 19:58:22.278 * Creating AOF base file appendonly.aof.1.base.rdb on server start
+safetrip-redis  | 1:M 01 Jan 2027 19:58:22.291 * Creating AOF incr file appendonly.aof.1.incr.aof on server start
+safetrip-redis  | 1:M 01 Jan 2027 19:58:22.291 * Ready to accept connections tcp

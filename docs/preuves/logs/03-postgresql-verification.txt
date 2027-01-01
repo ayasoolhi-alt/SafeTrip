@@ -1,0 +1,50 @@
+=== Host TCP Check (127.0.0.1:5433) ===
+TCP 127.0.0.1:5433 reachable from host
+
+=== pg_isready & psql Read-Only Inspection ===
+127.0.0.1:5432 - accepting connections
+ database |           active_user           | server_ip | server_port |                                                       version                                                        
+----------+---------------------------------+-----------+-------------+----------------------------------------------------------------------------------------------------------------------
+ safetrip | replace_with_pg_init_admin_user | 127.0.0.1 |        5432 | PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+(1 row)
+
+ datname  |              owner              | encoding | datacl 
+----------+---------------------------------+----------+--------
+ postgres | replace_with_pg_init_admin_user | UTF8     | 
+ safetrip | replace_with_pg_init_admin_user | UTF8     | 
+(2 rows)
+
+             rolname             | rolsuper | rolinherit | rolcreaterole | rolcreatedb | rolcanlogin | rolreplication | rolbypassrls 
+---------------------------------+----------+------------+---------------+-------------+-------------+----------------+--------------
+ pg_checkpoint                   | f        | t          | f             | f           | f           | f              | f
+ pg_create_subscription          | f        | t          | f             | f           | f           | f              | f
+ pg_database_owner               | f        | t          | f             | f           | f           | f              | f
+ pg_execute_server_program       | f        | t          | f             | f           | f           | f              | f
+ pg_monitor                      | f        | t          | f             | f           | f           | f              | f
+ pg_read_all_data                | f        | t          | f             | f           | f           | f              | f
+ pg_read_all_settings            | f        | t          | f             | f           | f           | f              | f
+ pg_read_all_stats               | f        | t          | f             | f           | f           | f              | f
+ pg_read_server_files            | f        | t          | f             | f           | f           | f              | f
+ pg_signal_backend               | f        | t          | f             | f           | f           | f              | f
+ pg_stat_scan_tables             | f        | t          | f             | f           | f           | f              | f
+ pg_use_reserved_connections     | f        | t          | f             | f           | f           | f              | f
+ pg_write_all_data               | f        | t          | f             | f           | f           | f              | f
+ pg_write_server_files           | f        | t          | f             | f           | f           | f              | f
+ replace_with_pg_init_admin_user | t        | t          | t             | t           | t           | t              | t
+(15 rows)
+
+         role         |   member   
+----------------------+------------
+ pg_read_all_settings | pg_monitor
+ pg_read_all_stats    | pg_monitor
+ pg_stat_scan_tables  | pg_monitor
+(3 rows)
+
+ nspname |       owner       |                            nspacl                             
+---------+-------------------+---------------------------------------------------------------
+ public  | pg_database_owner | {pg_database_owner=UC/pg_database_owner,=U/pg_database_owner}
+(1 row)
+
+ tablename | tableowner 
+-----------+------------
+(0 rows)

@@ -1,0 +1,36 @@
+=== Host TCP Check (127.0.0.1:6379) ===
+TCP 127.0.0.1:6379 reachable from host
+
+=== Redis ACL & Command Verification ===
+--- AUTH PING & WHOAMI (safetrip_app) ---
+PONG
+NOPERM User safetrip_app has no permissions to run the 'acl|whoami' command
+
+--- ANONYMOUS TEST (MUST FAIL) ---
+NOAUTH Authentication required.
+
+--- DANGEROUS CMD TEST (MUST FAIL) ---
+NOPERM User safetrip_app has no permissions to run the 'flushall' command
+NOPERM User safetrip_app has no permissions to run the 'config|get' command
+NOPERM User safetrip_app has no permissions to run the 'keys' command
+
+--- OUT-OF-SCOPE KEY TEST (MUST FAIL) ---
+NOPERM No permissions to access a key
+
+--- ALLOWED KEY TEST (sess:*) ---
+OK
+ok
+10
+1
+
+--- MONITOR USER TEST ---
+PONG
+NOPERM User monitor has no permissions to run the 'acl|whoami' command
+NOPERM User monitor has no permissions to run the 'set' command
+role: master
+redis_version:7.4.12
+redis_mode:standalone
+
+--- REPL USER TEST ---
+PONG
+NOPERM User repl has no permissions to run the 'get' command

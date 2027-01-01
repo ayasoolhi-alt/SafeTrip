@@ -1,0 +1,10 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+backend/node_modules
+docs/preuves
+*.log
+tmp
+.DS_Store

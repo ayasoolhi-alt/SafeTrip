@@ -9,6 +9,7 @@ const authRoutes = require('./modules/auth/auth.routes');
 const tripsRoutes = require('./modules/trips/trips.routes');
 const membersRoutes = require('./modules/members/members.routes');
 const itineraryRoutes = require('./modules/itinerary/itinerary.routes');
+const financeRoutes = require('./modules/finance/finance.routes');
 
 const app = express();
 
@@ -60,6 +61,7 @@ app.use('/api', authRoutes);
 app.use('/api', tripsRoutes);
 app.use('/api', membersRoutes);
 app.use('/api', itineraryRoutes);
+app.use('/api', financeRoutes);
 
 app.use(express.static(path.resolve(__dirname, '../../frontend')));
 

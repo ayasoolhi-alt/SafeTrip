@@ -58,6 +58,8 @@ describe('Core backend & middleware integration', () => {
   it('serves static frontend HTML pages on the same origin', async () => {
     for (const page of [
       '/index.html',
+      '/login.html',
+      '/register.html',
       '/auth.html',
       '/dashboard.html',
       '/profile.html',
@@ -66,6 +68,8 @@ describe('Core backend & middleware integration', () => {
       '/trip.html',
       '/members.html',
       '/itinerary.html',
+      '/expenses.html',
+      '/payments.html',
     ]) {
       const res = await fetch(`${baseUrl}${page}`);
       assert.equal(res.status, 200, `Expected 200 for ${page}`);

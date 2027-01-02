@@ -1,0 +1,12 @@
+port 26379
+dir /tmp
+bind 0.0.0.0
+protected-mode no
+requirepass __REDIS_SENTINEL_PASSWORD__
+sentinel monitor __REDIS_MASTER_NAME__ __REDIS_MASTER_HOST__ 6379 2
+sentinel auth-user __REDIS_MASTER_NAME__ __REDIS_SENTINEL_DATA_USER__
+sentinel auth-pass __REDIS_MASTER_NAME__ __REDIS_SENTINEL_DATA_PASSWORD__
+sentinel sentinel-pass __REDIS_SENTINEL_PASSWORD__
+sentinel down-after-milliseconds __REDIS_MASTER_NAME__ 3000
+sentinel parallel-syncs __REDIS_MASTER_NAME__ 1
+sentinel failover-timeout __REDIS_MASTER_NAME__ 10000

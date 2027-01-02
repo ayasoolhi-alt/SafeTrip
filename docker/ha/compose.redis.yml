@@ -1,0 +1,183 @@
+# Malak (MA-08) - Redis 7.4 High Availability Topology (1 Master + 1 Replica + 3 Sentinels, Quorum 2)
+# Usage from repository root:
+#   docker compose --env-file .env -f docker/ha/compose.redis.yml up -d
+# Verification:
+#   docker exec safetrip-redis-master sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --user "$REDIS_USER" INFO replication'
+#   docker exec safetrip-redis-sentinel-1 sh -c 'REDISCLI_AUTH="$REDIS_SENTINEL_PASSWORD" redis-cli -p 26379 SENTINEL masters'
+# Failover test:
+#   docker compose --env-file .env -f docker/ha/compose.redis.yml stop redis-master
+
+services:
+  redis-master:
+    image: redis:7.4
+    container_name: safetrip-redis-master
+    restart: unless-stopped
+    entrypoint: ["sh", "/usr/local/bin/redis-ha-entrypoint.sh", "master"]
+    environment:
+      REDIS_USER: ${REDIS_USER:?REDIS_USER is required}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      REDIS_MONITOR_USER: ${REDIS_MONITOR_USER:?REDIS_MONITOR_USER is required}
+      REDIS_MONITOR_PASSWORD: ${REDIS_MONITOR_PASSWORD:?REDIS_MONITOR_PASSWORD is required}
+      REDIS_REPL_USER: ${REDIS_REPL_USER:?REDIS_REPL_USER is required}
+      REDIS_REPL_PASSWORD: ${REDIS_REPL_PASSWORD:?REDIS_REPL_PASSWORD is required}
+      REDIS_SENTINEL_DATA_USER: ${REDIS_SENTINEL_DATA_USER:-sentinel_ctrl}
+      REDIS_SENTINEL_DATA_PASSWORD: ${REDIS_SENTINEL_PASSWORD:?REDIS_SENTINEL_PASSWORD is required}
+      REDIS_ANNOUNCE_IP: 172.25.0.10
+    ports:
+      - "127.0.0.1:${REDIS_HA_MASTER_PORT:-16379}:6379"
+    volumes:
+      - redisdata_ha_master:/data
+      - ../../database/redis/users.acl.template:/usr/local/etc/redis/users.acl.template:ro
+      - ../../scripts/redis-ha-entrypoint.sh:/usr/local/bin/redis-ha-entrypoint.sh:ro
+    networks:
+      safetrip-redis-ha-net:
+        ipv4_address: 172.25.0.10
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli --user \"$$REDIS_USER\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+
+  redis-replica:
+    image: redis:7.4
+    container_name: safetrip-redis-replica
+    restart: unless-stopped
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    entrypoint: ["sh", "/usr/local/bin/redis-ha-entrypoint.sh", "replica"]
+    environment:
+      REDIS_USER: ${REDIS_USER:?REDIS_USER is required}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      REDIS_MONITOR_USER: ${REDIS_MONITOR_USER:?REDIS_MONITOR_USER is required}
+      REDIS_MONITOR_PASSWORD: ${REDIS_MONITOR_PASSWORD:?REDIS_MONITOR_PASSWORD is required}
+      REDIS_REPL_USER: ${REDIS_REPL_USER:?REDIS_REPL_USER is required}
+      REDIS_REPL_PASSWORD: ${REDIS_REPL_PASSWORD:?REDIS_REPL_PASSWORD is required}
+      REDIS_SENTINEL_DATA_USER: ${REDIS_SENTINEL_DATA_USER:-sentinel_ctrl}
+      REDIS_SENTINEL_DATA_PASSWORD: ${REDIS_SENTINEL_PASSWORD:?REDIS_SENTINEL_PASSWORD is required}
+      REDIS_MASTER_HOST: 172.25.0.10
+      REDIS_ANNOUNCE_IP: 172.25.0.11
+    ports:
+      - "127.0.0.1:${REDIS_HA_REPLICA_PORT:-16380}:6379"
+    volumes:
+      - redisdata_ha_replica:/data
+      - ../../database/redis/users.acl.template:/usr/local/etc/redis/users.acl.template:ro
+      - ../../scripts/redis-ha-entrypoint.sh:/usr/local/bin/redis-ha-entrypoint.sh:ro
+    networks:
+      safetrip-redis-ha-net:
+        ipv4_address: 172.25.0.11
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli --user \"$$REDIS_USER\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+
+  redis-sentinel-1:
+    image: redis:7.4
+    container_name: safetrip-redis-sentinel-1
+    restart: unless-stopped
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica:
+        condition: service_healthy
+    entrypoint: ["sh", "/usr/local/bin/redis-ha-entrypoint.sh", "sentinel"]
+    environment:
+      REDIS_MASTER_NAME: ${REDIS_MASTER_NAME:-safetrip-master}
+      REDIS_MASTER_HOST: 172.25.0.10
+      REDIS_SENTINEL_USER: ${REDIS_SENTINEL_USER:-}
+      REDIS_SENTINEL_PASSWORD: ${REDIS_SENTINEL_PASSWORD:?REDIS_SENTINEL_PASSWORD is required}
+      REDIS_SENTINEL_DATA_USER: ${REDIS_SENTINEL_DATA_USER:-sentinel_ctrl}
+      REDIS_SENTINEL_DATA_PASSWORD: ${REDIS_SENTINEL_PASSWORD:?REDIS_SENTINEL_PASSWORD is required}
+    ports:
+      - "127.0.0.1:${REDIS_HA_SENTINEL_1_PORT:-26379}:26379"
+    volumes:
+      - ../../database/redis/sentinel.conf.template:/usr/local/etc/redis/sentinel.conf.template:ro
+      - ../../scripts/redis-ha-entrypoint.sh:/usr/local/bin/redis-ha-entrypoint.sh:ro
+    networks:
+      safetrip-redis-ha-net:
+        ipv4_address: 172.25.0.21
+    healthcheck:
+      test: ["CMD-SHELL", "if [ -n \"$$REDIS_SENTINEL_USER\" ]; then REDISCLI_AUTH=\"$$REDIS_SENTINEL_PASSWORD\" redis-cli --user \"$$REDIS_SENTINEL_USER\" -p 26379 ping; else REDISCLI_AUTH=\"$$REDIS_SENTINEL_PASSWORD\" redis-cli -p 26379 ping; fi | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+
+  redis-sentinel-2:
+    image: redis:7.4
+    container_name: safetrip-redis-sentinel-2
+    restart: unless-stopped
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica:
+        condition: service_healthy
+    entrypoint: ["sh", "/usr/local/bin/redis-ha-entrypoint.sh", "sentinel"]
+    environment:
+      REDIS_MASTER_NAME: ${REDIS_MASTER_NAME:-safetrip-master}
+      REDIS_MASTER_HOST: 172.25.0.10
+      REDIS_SENTINEL_USER: ${REDIS_SENTINEL_USER:-}
+      REDIS_SENTINEL_PASSWORD: ${REDIS_SENTINEL_PASSWORD:?REDIS_SENTINEL_PASSWORD is required}
+      REDIS_SENTINEL_DATA_USER: ${REDIS_SENTINEL_DATA_USER:-sentinel_ctrl}
+      REDIS_SENTINEL_DATA_PASSWORD: ${REDIS_SENTINEL_PASSWORD:?REDIS_SENTINEL_PASSWORD is required}
+    ports:
+      - "127.0.0.1:${REDIS_HA_SENTINEL_2_PORT:-26380}:26379"
+    volumes:
+      - ../../database/redis/sentinel.conf.template:/usr/local/etc/redis/sentinel.conf.template:ro
+      - ../../scripts/redis-ha-entrypoint.sh:/usr/local/bin/redis-ha-entrypoint.sh:ro
+    networks:
+      safetrip-redis-ha-net:
+        ipv4_address: 172.25.0.22
+    healthcheck:
+      test: ["CMD-SHELL", "if [ -n \"$$REDIS_SENTINEL_USER\" ]; then REDISCLI_AUTH=\"$$REDIS_SENTINEL_PASSWORD\" redis-cli --user \"$$REDIS_SENTINEL_USER\" -p 26379 ping; else REDISCLI_AUTH=\"$$REDIS_SENTINEL_PASSWORD\" redis-cli -p 26379 ping; fi | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+
+  redis-sentinel-3:
+    image: redis:7.4
+    container_name: safetrip-redis-sentinel-3
+    restart: unless-stopped
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica:
+        condition: service_healthy
+    entrypoint: ["sh", "/usr/local/bin/redis-ha-entrypoint.sh", "sentinel"]
+    environment:
+      REDIS_MASTER_NAME: ${REDIS_MASTER_NAME:-safetrip-master}
+      REDIS_MASTER_HOST: 172.25.0.10
+      REDIS_SENTINEL_USER: ${REDIS_SENTINEL_USER:-}
+      REDIS_SENTINEL_PASSWORD: ${REDIS_SENTINEL_PASSWORD:?REDIS_SENTINEL_PASSWORD is required}
+      REDIS_SENTINEL_DATA_USER: ${REDIS_SENTINEL_DATA_USER:-sentinel_ctrl}
+      REDIS_SENTINEL_DATA_PASSWORD: ${REDIS_SENTINEL_PASSWORD:?REDIS_SENTINEL_PASSWORD is required}
+    ports:
+      - "127.0.0.1:${REDIS_HA_SENTINEL_3_PORT:-26381}:26379"
+    volumes:
+      - ../../database/redis/sentinel.conf.template:/usr/local/etc/redis/sentinel.conf.template:ro
+      - ../../scripts/redis-ha-entrypoint.sh:/usr/local/bin/redis-ha-entrypoint.sh:ro
+    networks:
+      safetrip-redis-ha-net:
+        ipv4_address: 172.25.0.23
+    healthcheck:
+      test: ["CMD-SHELL", "if [ -n \"$$REDIS_SENTINEL_USER\" ]; then REDISCLI_AUTH=\"$$REDIS_SENTINEL_PASSWORD\" redis-cli --user \"$$REDIS_SENTINEL_USER\" -p 26379 ping; else REDISCLI_AUTH=\"$$REDIS_SENTINEL_PASSWORD\" redis-cli -p 26379 ping; fi | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+
+volumes:
+  redisdata_ha_master:
+  redisdata_ha_replica:
+
+networks:
+  safetrip-redis-ha-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.25.0.0/24
+          gateway: 172.25.0.1

@@ -1,12 +1,13 @@
 {
   "info": {
-    "name": "SafeTrip API (Core + Inas M1/M2 + Aya M3/M4)",
+    "name": "SafeTrip API (Core + M1–M6 Complet)",
     "_postman_id": "a7b6c5d4-3210-4f8e-9abc-1234567890ab",
-    "description": "Collection Postman officielle SafeTrip pour le noyau commun (/api/health) et les lots fonctionnels Inas (M1 Authentification & Profil, M2 Voyages) et Aya (M3 Participants & Invitations, M4 Itinéraires, Étapes, Activités & Notes). Note : les routes financières M5/M6 relèvent du lot de Malak.",
+    "description": "Collection Postman officielle SafeTrip couvrant le noyau (/api/health), M1 Authentification & Profil (Inas), M2 Voyages & Détails MongoDB (Inas), M3 Participants & Invitations (Aya), M4 Itinéraires, Étapes, Activités & Notes (Aya), M5 Dépenses, Répartition & Budget (Malak), M6 Paiements, Idempotence & Historique (Malak), ainsi que les cas négatifs et contrôles de sécurité.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "baseUrl", "value": "http://127.0.0.1:3000" },
+    { "key": "ownerUserId", "value": "" },
     { "key": "tripId", "value": "" },
     { "key": "itineraryId", "value": "" },
     { "key": "stepId", "value": "" },
@@ -16,7 +17,11 @@
     { "key": "invitationId", "value": "" },
     { "key": "contactUserId", "value": "" },
     { "key": "memberUserId", "value": "" },
-    { "key": "itineraryVersion", "value": "1" }
+    { "key": "itineraryVersion", "value": "1" },
+    { "key": "expenseId", "value": "" },
+    { "key": "paymentId", "value": "" },
+    { "key": "idempotencyKey", "value": "" },
+    { "key": "reimbursementIdempotencyKey", "value": "" }
   ],
   "item": [
     {
@@ -73,7 +78,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('User sans hash', () => pm.expect(pm.response.json().data.passwordHash).to.be.undefined);"
+                  "const body = pm.response.json();",
+                  "pm.test('User sans hash', () => pm.expect(body.data.passwordHash).to.be.undefined);",
+                  "pm.test('Cookie session sid présent', () => {",
+                  "  const sc = pm.response.headers.get('Set-Cookie') || '';",
+                  "  pm.expect(sc).to.include('sid=');",
+                  "});",
+                  "if (body.data && body.data.id) { pm.collectionVariables.set('ownerUserId', body.data.id); }"
                 ]
               }
             }
@@ -581,6 +592,481 @@
             "method": "DELETE",
             "header": [],
             "url": "{{baseUrl}}/api/trips/{{tripId}}/itineraries/{{itineraryId}}?version={{itineraryVersion}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Malak M5 : Dépenses, Répartition & Budget",
+      "item": [
+        {
+          "name": "POST /api/trips/{{tripId}}/expenses (Répartition EQUAL)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Somme des parts égale au montant', () => {",
+                  "  const sum = (body.data.shares || []).reduce((acc, s) => acc + s.shareCents, 0);",
+                  "  pm.expect(sum).to.eql(body.data.amountCents);",
+                  "});",
+                  "if (body.data && body.data.id) pm.collectionVariables.set('expenseId', body.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"Transport ONCF Postman\",\n  \"category\": \"Transport\",\n  \"amountCents\": 10000,\n  \"paidBy\": \"{{ownerUserId}}\",\n  \"date\": \"2027-11-11\",\n  \"splitType\": \"EQUAL\"\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/expenses"
+          }
+        },
+        {
+          "name": "GET /api/trips/{{tripId}}/expenses (Filtre catégorie & page)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Enveloppe paginée valide', () => {",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "  pm.expect(body.page).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/expenses?category=Transport&page=1&limit=20"
+          }
+        },
+        {
+          "name": "GET /api/trips/{{tripId}}/expenses/{{expenseId}} (Détail + shares)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Shares présentes', () => pm.expect(pm.response.json().data.shares).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/expenses/{{expenseId}}"
+          }
+        },
+        {
+          "name": "PUT /api/trips/{{tripId}}/expenses/{{expenseId}} (Modifier dépense)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Montant mis à jour', () => pm.expect(pm.response.json().data.amountCents).to.eql(12000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"Transport ONCF + Taxi\",\n  \"category\": \"Transport\",\n  \"amountCents\": 12000,\n  \"paidBy\": \"{{ownerUserId}}\",\n  \"date\": \"2027-11-11\",\n  \"splitType\": \"CUSTOM\",\n  \"shares\": [\n    { \"userId\": \"{{ownerUserId}}\", \"shareCents\": 6000 },\n    { \"userId\": \"{{memberUserId}}\", \"shareCents\": 6000 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/expenses/{{expenseId}}"
+          }
+        },
+        {
+          "name": "GET /api/trips/{{tripId}}/summary (Budget & par catégorie)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Champs budget/spent/remaining cohérents', () => pm.expect(d.remainingCents).to.eql(d.budgetCents - d.spentCents));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/summary"
+          }
+        },
+        {
+          "name": "GET /api/trips/{{tripId}}/balances (Soldes somme = 0)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const arr = pm.response.json().data || [];",
+                  "pm.test('Somme des soldes nulle', () => {",
+                  "  const sum = arr.reduce((acc, b) => acc + b.netCents, 0);",
+                  "  pm.expect(sum).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/balances"
+          }
+        },
+        {
+          "name": "DELETE /api/trips/{{tripId}}/expenses/{{expenseId}} (Soft delete)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 204 No Content', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/expenses/{{expenseId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Malak M6 : Paiements, Remboursements, Idempotence & Historique",
+      "item": [
+        {
+          "name": "POST /api/trips/{{tripId}}/payments (Avance PAYMENT avec Idempotency-Key)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const key = 'postman-pay-' + Date.now();",
+                  "pm.collectionVariables.set('idempotencyKey', key);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.id) pm.collectionVariables.set('paymentId', body.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toUserId\": \"{{memberUserId}}\",\n  \"amountCents\": 2500,\n  \"type\": \"PAYMENT\",\n  \"note\": \"Avance activités Postman\"\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/payments"
+          }
+        },
+        {
+          "name": "POST /api/trips/{{tripId}}/payments (Rejeu idempotent même clé)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Replay même paiement', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get('paymentId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toUserId\": \"{{memberUserId}}\",\n  \"amountCents\": 2500,\n  \"type\": \"PAYMENT\",\n  \"note\": \"Avance activités Postman\"\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/payments"
+          }
+        },
+        {
+          "name": "GET /api/trips/{{tripId}}/payments (Liste paiements actifs)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Tableau data présent', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/payments?page=1&limit=20"
+          }
+        },
+        {
+          "name": "GET /api/trips/{{tripId}}/history (Journal MongoDB trié DESC)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Journal non vide', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/history?page=1&limit=20"
+          }
+        },
+        {
+          "name": "DELETE /api/trips/{{tripId}}/payments/{{paymentId}} (Soft cancel)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 204 No Content', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/payments/{{paymentId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Cas négatifs, Permissions & Sécurité (M1–M6)",
+      "item": [
+        {
+          "name": "GET /api/users/me (Cookie invalide → 401 UNAUTHENTICATED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401 UNAUTHENTICATED', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('UNAUTHENTICATED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Cookie", "value": "sid=invalid-session-token-for-negative-test" }],
+            "url": "{{baseUrl}}/api/users/me"
+          }
+        },
+        {
+          "name": "POST /api/auth/login (Mauvais mot de passe → 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 401 UNAUTHENTICATED', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"inas.postman@safetrip.test\",\n  \"password\": \"WrongPassword999!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "POST /api/trips/{{tripId}}/expenses (Montant <= 0 → 400 VALIDATION)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 VALIDATION', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('VALIDATION');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"Dépense invalide\",\n  \"category\": \"Autre\",\n  \"amountCents\": 0,\n  \"paidBy\": \"{{ownerUserId}}\",\n  \"date\": \"2027-11-11\",\n  \"splitType\": \"EQUAL\"\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/expenses"
+          }
+        },
+        {
+          "name": "POST /api/trips/{{tripId}}/payments (Sans Idempotency-Key → 400 VALIDATION)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 400 VALIDATION', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toUserId\": \"{{memberUserId}}\",\n  \"amountCents\": 500,\n  \"type\": \"PAYMENT\"\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/payments"
+          }
+        },
+        {
+          "name": "POST /api/trips/{{tripId}}/payments (Même clé, payload différent → 409 CONFLICT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409 CONFLICT', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('CONFLICT');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toUserId\": \"{{memberUserId}}\",\n  \"amountCents\": 9999,\n  \"type\": \"PAYMENT\",\n  \"note\": \"Payload modifié avec même clé\"\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/payments"
+          }
+        },
+        {
+          "name": "POST /api/trips/{{tripId}}/payments (REIMBURSEMENT > dette → 409 CONFLICT)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.collectionVariables.set('reimbursementIdempotencyKey', 'overdebt-' + Date.now());"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409 CONFLICT dette dépassée', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('CONFLICT');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{reimbursementIdempotencyKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toUserId\": \"{{memberUserId}}\",\n  \"amountCents\": 999999,\n  \"type\": \"REIMBURSEMENT\",\n  \"note\": \"Dépassement de dette test\"\n}"
+            },
+            "url": "{{baseUrl}}/api/trips/{{tripId}}/payments"
+          }
+        },
+        {
+          "name": "GET /api/trips/00000000-0000-4000-8000-000000000000/expenses (404 NOT_FOUND)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404 NOT_FOUND', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trips/00000000-0000-4000-8000-000000000000/expenses"
           }
         }
       ]

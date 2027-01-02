@@ -404,3 +404,74 @@ Ce répertoire rassemble les preuves horodatées (captures d'écran dans `screen
   - Journal de vérification propre M1–M4 : [logs/17-clean-m1-m4-verification.txt](file:///c:/Users/ayaso/Desktop/SafeTrip/docs/preuves/logs/17-clean-m1-m4-verification.txt).
 - **Conclusion :**
   - La base de code est propre, autonome et prête à être partagée pour Inas et Aya tout en permettant à Malak d'intégrer ses propres modules M5/M6 ultérieurement sans conflit.
+
+
+---
+
+## Étape 16 — Validation HA Redis 7.4 avec Sentinel (Lot Malak `MA-08`)
+
+- **Titre de l'étape :** Topologie Redis 7.4 Haute Disponibilité (1 Master + 1 Replica + 3 Sentinels, quorum = 2), ACL strictes, connexion backend via Sentinel et failover réel.
+- **Objectif :** Démontrer la réplication Redis Master/Replica avec authentification séparée (`safetrip_app`, `repl`, `monitor`, `sentinel_ctrl`, `requirepass` Sentinel), connecter le vrai backend SafeTrip via `REDIS_SENTINELS`, provoquer l’arrêt du Master et vérifier la promotion automatique du Replica ainsi que la continuité des requêtes sans redémarrer le backend.
+- **Commandes exécutées :**
+  ```powershell
+  docker compose --env-file .env -f docker/ha/compose.redis.yml up -d --wait
+  # Tests ACL négatifs/positifs, INFO replication, SENTINEL masters
+  # Connexion d'un conteneur backend sur ha_safetrip-redis-ha-net avec REDIS_SENTINELS=redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379
+  docker compose --env-file .env -f docker/ha/compose.redis.yml stop redis-master
+  # Vérification promotion Replica (role:master), continuité HTTP (/api/health, /api/users/me, PUT/GET/DELETE /api/trips, logout)
+  docker compose --env-file .env -f docker/ha/compose.redis.yml start redis-master
+  # Vérification réintégration automatique en replica (role:slave, master_link_status:up) puis redémarrage propre
+  ```
+- **Explication des commandes :**
+  - [docker/ha/compose.redis.yml](file:///c:/Users/ayaso/Desktop/SafeTrip/docker/ha/compose.redis.yml) déploie isolément `safetrip-redis-master` (`172.25.0.10`), `safetrip-redis-replica` (`172.25.0.11`) et `safetrip-redis-sentinel-{1,2,3}` (`172.25.0.21..23`, quorum `2`) sans modifier les stacks PostgreSQL HA / MongoDB HA ni les volumes de développement.
+  - [scripts/redis-ha-entrypoint.sh](file:///c:/Users/ayaso/Desktop/SafeTrip/scripts/redis-ha-entrypoint.sh), [database/redis/sentinel.conf.template](file:///c:/Users/ayaso/Desktop/SafeTrip/database/redis/sentinel.conf.template) et [database/redis/users.acl.template](file:///c:/Users/ayaso/Desktop/SafeTrip/database/redis/users.acl.template) appliquent les ACL : `default off`, `safetrip_app` limité aux préfixes applicatifs (`sess:*`, `rl:*`, `inv:*`, `cache:*`, `idem:*`, commande `+role` ajoutée pour `ioredis` Sentinel, `FLUSHALL`/`FLUSHDB`/`CONFIG`/`KEYS` refusés) et `sentinel_ctrl` limité au canal `__sentinel__:hello` sans accès aux clés.
+  - L’adressage IP fixe sur le sous-réseau `172.25.0.0/24` évite le blocage DNS (`Failed to resolve hostname` / `+tilt`) lorsqu’un conteneur Master est arrêté via `docker compose stop`.
+- **Résultat obtenu :**
+  - Consommation mémoire totale des 5 conteneurs Redis HA : `~23,4 MiB / 2,779 GiB` (compatible avec la contrainte Docker WSL2).
+  - Réplication initiale confirmée (`connected_slaves:1`, `master_link_status:up`, `lag=0`), refus ACL confirmés (`NOAUTH`, `NOPERM`, `READONLY`), réplication de `cache:trip:<tripId>` confirmée sur Master et Replica.
+  - Après `stop redis-master` : quorum `3/2`, promotion automatique de `safetrip-redis-replica` (`172.25.0.11`) en **Master** en **`5,03 s`** (`+switch-master`).
+  - Continuité applicative du backend vérifiée sans redémarrage : `/api/health` (`200`, `redis: "up"`), `/api/users/me` (`200` avec la même session `sid`), `PUT`/`GET`/`DELETE /api/trips/:id` (`200`/`200`/`204`), `POST /api/auth/logout` (`204` suivi de `401`).
+  - Après `start redis-master` : réintégration automatique en `role:slave` (`master_host:172.25.0.11`, `master_link_status:up`) en `12 s`, puis redémarrage propre de la pile confirmant tous les nœuds `healthy` et `17/17` tests backend `PASS`.
+- **Preuve associée :**
+  - Journal complet (sans aucun secret exposé) : [logs/18-redis-ha-sentinel-and-failover.txt](file:///c:/Users/ayaso/Desktop/SafeTrip/docs/preuves/logs/18-redis-ha-sentinel-and-failover.txt).
+  - Captures d'écran à réaliser manuellement par l'utilisateur : `screenshots/09-redis-ha-replication.png`, `screenshots/10-redis-sentinel-failover.png`, `screenshots/11-redis-backend-sentinel-continuity.png`.
+- **Conclusion :**
+  - L'exigence **MA-08** (Redis Master, Replica, 3 Sentinels quorum 2, ACL strictes, connexion réelle du backend via Sentinel et bascule automatique sans perte de session) est implémentée et prouvée en conditions réelles.
+
+---
+
+## Inventaire des preuves et Checklist des captures d'écran manquantes
+
+> **Règle d'authenticité :** Aucune capture artificielle n'est générée dans ce dossier. Seul le fichier `screenshots/02-docker-all-healthy.png.png` (capturé manuellement par l'utilisateur ; double suffixe `.png.png` à noter) est actuellement présent dans `docs/preuves/screenshots/`.
+
+### Preuves textuelles archivées (`docs/preuves/logs/`)
+
+- `01-docker-status.txt` & `01-redis-restart-logs.txt` : diagnostic initial Docker et boucle ACL Redis
+- `02-docker-status-healthy.txt` & `02-redis-healthy-logs.txt` : correction ACL Redis et santé des 3 moteurs
+- `03-postgresql-verification.txt`, `04-mongodb-verification.txt`, `05-redis-verification.txt` : vérifications unitaires des 3 moteurs et ACL Redis
+- `06-roles-and-schemas-verification.txt` & `07-credentials-and-auth-sync.txt` : schémas, rôles moindre privilège, refus d'écriture/DDL et authentification applicative
+- `08` à `12` : tests d'intégration initiaux, sonde HTTP frontend, validation Compose/scripts, build `Dockerfile`
+- `13-postgres-ha-replication-and-failover.txt` : réplication streaming PostgreSQL 16 + `pg_promote()` (`IN-08`)
+- `14-mongodb-ha-replicaset-and-failover.txt` : Replica Set MongoDB 7 `rs0` 3 nœuds + élection auto + resync (`AY-09`)
+- `15-mvp-restored-and-container-check.txt`, `16-postman-collection-execution.txt`, `17-clean-m1-m4-verification.txt` : exécution Postman M1–M4 (`39/39`) et socle propre
+- `18-redis-ha-sentinel-and-failover.txt` : réplication Redis HA + 3 Sentinels (`quorum 2`), ACL, continuité backend via `REDIS_SENTINELS` et promotion automatique en `5,03 s` (`MA-08`)
+
+### Checklist des captures d'écran réelles à réaliser manuellement (`docs/preuves/screenshots/`)
+
+| Fichier cible | Statut actuel | Ce qui doit apparaître sur la capture réelle |
+| :--- | :--- | :--- |
+| `01-docker-status.png` | Manquante | `docker compose --env-file .env --profile app ps` montrant `backend`, `postgres`, `mongo`, `redis` en `Up (healthy)` |
+| `02-postgresql-health.png` | Présente sous le nom `02-docker-all-healthy.png.png` | Statut Docker / PostgreSQL prêt (renommage/ajout capture `psql` recommandés) |
+| `03-mongodb-health.png` | Manquante | `mongosh` montrant `rs0`, les 3 collections avec validateurs et index |
+| `04-redis-health.png` | Manquante | `redis-cli` montrant `PING`, `NOAUTH` anonyme et `NOPERM` sur `FLUSHALL` / `KEYS` |
+| `05-roles-privileges-refus.png` | Manquante | Terminal prouvant les refus `safetrip_app DROP/DELETE trips`, `safetrip_readonly INSERT`, `safetrip_reader insert` |
+| `06-backend-tests-17-17.png` | Manquante | Sortie complète de `npm test --prefix backend` affichant `17/17 pass` sur `5 suites` |
+| `07-pg-ha-replication.png` | Manquante | `pg_stat_replication`, `pg_is_in_recovery()` avant/après `pg_promote()` |
+| `08-mongo-rs-status.png` | Manquante | `rs.status()` à 3 membres et bascule `PRIMARY` après arrêt de `mongo-1` |
+| `09-redis-ha-replication.png` | Manquante | `docker compose -f docker/ha/compose.redis.yml ps`, `INFO replication` et `SENTINEL masters` |
+| `10-redis-sentinel-failover.png` | Manquante | `docker logs safetrip-redis-sentinel-1` montrant `+odown #quorum 3/2` et `+switch-master` |
+| `11-redis-backend-sentinel-continuity.png` | Manquante | Requêtes backend avant/après coupure du master et reconnexion sans redémarrage |
+| `12-postman-collection-m1-m6.png` | Manquante | Exécution Postman de [SafeTrip.postman_collection.json](file:///c:/Users/ayaso/Desktop/SafeTrip/postman/SafeTrip.postman_collection.json) (dossiers `00` à `07`) |
+| `13-frontend-trips-itinerary-ui.png` | Manquante | Pages `dashboard.html`, `trip.html`, `members.html`, `itinerary.html` dans Chrome (375 px et 1280 px, console sans erreur) |
+| `14-frontend-expenses-payments-ui.png` | Manquante | Pages `expenses.html` et `payments.html` montrant répartition, soldes nets, paiement et historique MongoDB |
+| `15-replay-outbox-cli.png` | Manquante | Exécution réelle de `node scripts/replay-outbox.js` après simulation de panne MongoDB |

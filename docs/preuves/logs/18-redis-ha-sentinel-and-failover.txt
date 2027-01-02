@@ -1,0 +1,309 @@
+SafeTrip MA-08 - Redis 7.4 High Availability (Master + Replica + 3 Sentinels)
+Date: 2027-01-02T01:48:00.9909371+00:00
+
+=== 1. INITIAL REDIS HA CONTAINERS & MEMORY ===
+NAME                        IMAGE       COMMAND                  SERVICE            CREATED              STATUS                        PORTS
+safetrip-redis-master       redis:7.4   "sh /usr/local/bin/r…"   redis-master       About a minute ago   Up About a minute (healthy)   127.0.0.1:16379->6379/tcp
+safetrip-redis-replica      redis:7.4   "sh /usr/local/bin/r…"   redis-replica      About a minute ago   Up About a minute (healthy)   127.0.0.1:16380->6379/tcp
+safetrip-redis-sentinel-1   redis:7.4   "sh /usr/local/bin/r…"   redis-sentinel-1   About a minute ago   Up 55 seconds (healthy)       127.0.0.1:26379->26379/tcp
+safetrip-redis-sentinel-2   redis:7.4   "sh /usr/local/bin/r…"   redis-sentinel-2   About a minute ago   Up 55 seconds (healthy)       127.0.0.1:26380->26379/tcp
+safetrip-redis-sentinel-3   redis:7.4   "sh /usr/local/bin/r…"   redis-sentinel-3   About a minute ago   Up 56 seconds (healthy)       127.0.0.1:26381->26379/tcp
+NAME                        MEM USAGE / LIMIT     MEM %
+safetrip-redis-master       5.055MiB / 2.779GiB   0.18%
+safetrip-redis-replica      5.094MiB / 2.779GiB   0.18%
+safetrip-redis-sentinel-1   4.363MiB / 2.779GiB   0.15%
+safetrip-redis-sentinel-2   4.387MiB / 2.779GiB   0.15%
+safetrip-redis-sentinel-3   4.453MiB / 2.779GiB   0.16%
+
+=== 2. ACL & SECURITY VERIFICATION (NO SECRETS EXPOSED) ===
+--- Anonymous PING on master (must return NOAUTH) ---
+NOAUTH Authentication required.
+
+--- safetrip_app forbidden commands (FLUSHALL, FLUSHDB, CONFIG, KEYS, out-of-scope key) ---
+NOPERM User safetrip_app has no permissions to run the 'flushall' command
+
+NOPERM User safetrip_app has no permissions to run the 'flushdb' command
+
+NOPERM User safetrip_app has no permissions to run the 'config|get' command
+
+ERR wrong number of arguments for 'keys' command
+
+NOPERM No permissions to access a key
+
+--- sentinel_ctrl forbidden data access ---
+NOPERM User sentinel_ctrl has no permissions to run the 'get' command
+
+NOPERM User sentinel_ctrl has no permissions to run the 'flushall' command
+
+--- safetrip_app allowed key write on master & read-only replica check ---
+OK
+ha-ok
+READONLY You can't write against a read only replica.
+
+--- Anonymous PING on Sentinel (must return NOAUTH) ---
+NOAUTH Authentication required.
+
+
+=== 3. PRE-FAILOVER REPLICATION & SENTINEL STATUS ===
+--- safetrip-redis-master INFO replication ---
+# Replication
+role:master
+connected_slaves:1
+slave0:ip=172.25.0.11,port=6379,state=online,offset=12778,lag=0
+master_failover_state:no-failover
+master_replid:7025042c914c1c2686aee3c81218c2fb1c85bb9e
+master_replid2:0000000000000000000000000000000000000000
+master_repl_offset:12778
+second_repl_offset:-1
+repl_backlog_active:1
+repl_backlog_size:1048576
+repl_backlog_first_byte_offset:2
+repl_backlog_histlen:12777
+--- safetrip-redis-replica INFO replication ---
+# Replication
+role:slave
+master_host:172.25.0.10
+master_port:6379
+master_link_status:up
+master_last_io_seconds_ago:1
+master_sync_in_progress:0
+slave_read_repl_offset:12778
+slave_repl_offset:12778
+slave_priority:100
+slave_read_only:1
+replica_announced:1
+connected_slaves:0
+master_failover_state:no-failover
+master_replid:7025042c914c1c2686aee3c81218c2fb1c85bb9e
+master_replid2:0000000000000000000000000000000000000000
+master_repl_offset:12778
+second_repl_offset:-1
+repl_backlog_active:1
+repl_backlog_size:1048576
+repl_backlog_first_byte_offset:16
+repl_backlog_histlen:12763
+--- safetrip-redis-sentinel-1 SENTINEL masters ---
+name
+safetrip-master
+ip
+172.25.0.10
+port
+6379
+runid
+1c167a80e386e3ee93001ca4327e4712390e3813
+flags
+master
+link-pending-commands
+0
+link-refcount
+1
+last-ping-sent
+0
+last-ok-ping-reply
+103
+last-ping-reply
+103
+down-after-milliseconds
+3000
+info-refresh
+30
+role-reported
+master
+role-reported-time
+60328
+config-epoch
+0
+num-slaves
+1
+num-other-sentinels
+2
+quorum
+2
+failover-timeout
+10000
+parallel-syncs
+1
+
+=== 4. BACKEND CONNECTED VIA SENTINEL - PRE-FAILOVER E2E CHECK ===
+HEALTH_PRE 200 {"data":{"status":"ok","databases":{"postgres":"up","mongo":"up","redis":"up"}}}
+REGISTER 201
+LOGIN 200 hasSid=true userId=b8bb1cac-5fe1-4adf-90fa-d84bbbf7127c
+CREATE_TRIP 201 tripId=56901ca7-4db4-45e3-8b51-baa30a5facec
+GET_TRIP_CACHE_POPULATE 200
+--- Verify cache:trip:<tripId> replicated on BOTH master (172.25.0.10) and replica (172.25.0.11) ---
+1
+1
+
+=== 5. SIMULATE MASTER FAILURE (STOP safetrip-redis-master) & WAIT FOR AUTOMATIC ELECTION ===
+ Container safetrip-redis-master Stopping 
+ Container safetrip-redis-master Stopped 
+Replica promoted automatically to MASTER in 5.03s
+--- safetrip-redis-replica INFO replication AFTER promotion ---
+# Replication
+role:master
+connected_slaves:0
+master_failover_state:no-failover
+master_replid:c501a2414fc1a5c5a80e44cf66b519d7ce7d169d
+master_replid2:7025042c914c1c2686aee3c81218c2fb1c85bb9e
+master_repl_offset:15243
+second_repl_offset:14213
+repl_backlog_active:1
+repl_backlog_size:1048576
+repl_backlog_first_byte_offset:16
+repl_backlog_histlen:15228
+--- safetrip-redis-sentinel-1 SENTINEL masters AFTER failover ---
+name
+safetrip-master
+ip
+172.25.0.11
+port
+6379
+runid
+
+flags
+master
+link-pending-commands
+0
+link-refcount
+1
+last-ping-sent
+0
+last-ok-ping-reply
+641
+last-ping-reply
+641
+down-after-milliseconds
+3000
+info-refresh
+9517
+role-reported
+master
+role-reported-time
+2723
+config-epoch
+1
+num-slaves
+1
+num-other-sentinels
+2
+quorum
+2
+failover-timeout
+10000
+parallel-syncs
+1
+--- safetrip-redis-sentinel-1 failover logs (tail 30) ---
+1:X 02 Jan 2027 01:47:06.386 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+1:X 02 Jan 2027 01:47:06.386 * Redis version=7.4.12, bits=64, commit=00000000, modified=0, pid=1, just started
+1:X 02 Jan 2027 01:47:06.386 * Configuration loaded
+1:X 02 Jan 2027 01:47:06.387 * monotonic clock: POSIX clock_gettime
+1:X 02 Jan 2027 01:47:06.389 * Running mode=sentinel, port=26379.
+1:X 02 Jan 2027 01:47:06.400 * Sentinel new configuration saved on disk
+1:X 02 Jan 2027 01:47:06.400 * Sentinel ID is bf739bf5bd32f93370c2a74da8707781c436e497
+1:X 02 Jan 2027 01:47:06.400 # +monitor master safetrip-master 172.25.0.10 6379 quorum 2
+1:X 02 Jan 2027 01:47:06.402 * +slave slave 172.25.0.11:6379 172.25.0.11 6379 @ safetrip-master 172.25.0.10 6379
+1:X 02 Jan 2027 01:47:06.411 * Sentinel new configuration saved on disk
+1:X 02 Jan 2027 01:47:07.995 * +sentinel sentinel 7959648fa15875980ed3d2c18deeb1fa145b9a47 172.25.0.23 26379 @ safetrip-master 172.25.0.10 6379
+1:X 02 Jan 2027 01:47:08.013 * Sentinel new configuration saved on disk
+1:X 02 Jan 2027 01:47:08.967 * +sentinel sentinel 3858ed5ce9e69cedfbde3a989c0e05298c51cae9 172.25.0.22 26379 @ safetrip-master 172.25.0.10 6379
+1:X 02 Jan 2027 01:47:08.978 * Sentinel new configuration saved on disk
+1:X 02 Jan 2027 01:48:12.305 # +sdown master safetrip-master 172.25.0.10 6379
+1:X 02 Jan 2027 01:48:12.368 # +odown master safetrip-master 172.25.0.10 6379 #quorum 3/2
+1:X 02 Jan 2027 01:48:12.369 # +new-epoch 1
+1:X 02 Jan 2027 01:48:12.369 # +try-failover master safetrip-master 172.25.0.10 6379
+1:X 02 Jan 2027 01:48:12.379 * Sentinel new configuration saved on disk
+1:X 02 Jan 2027 01:48:12.379 # +vote-for-leader bf739bf5bd32f93370c2a74da8707781c436e497 1
+1:X 02 Jan 2027 01:48:12.380 * 7959648fa15875980ed3d2c18deeb1fa145b9a47 voted for 7959648fa15875980ed3d2c18deeb1fa145b9a47 1
+1:X 02 Jan 2027 01:48:12.392 * 3858ed5ce9e69cedfbde3a989c0e05298c51cae9 voted for 7959648fa15875980ed3d2c18deeb1fa145b9a47 1
+1:X 02 Jan 2027 01:48:13.472 # +config-update-from sentinel 7959648fa15875980ed3d2c18deeb1fa145b9a47 172.25.0.23 26379 @ safetrip-master 172.25.0.10 6379
+1:X 02 Jan 2027 01:48:13.472 # +switch-master safetrip-master 172.25.0.10 6379 172.25.0.11 6379
+1:X 02 Jan 2027 01:48:13.472 * +slave slave 172.25.0.10:6379 172.25.0.10 6379 @ safetrip-master 172.25.0.11 6379
+1:X 02 Jan 2027 01:48:13.481 * Sentinel new configuration saved on disk
+
+=== 6. VERIFY BACKEND CONTINUITY AFTER FAILOVER (NO BACKEND RESTART) ===
+HEALTH_POST_FAILOVER 200 {"data":{"status":"ok","databases":{"postgres":"up","mongo":"up","redis":"up"}}}
+ME_SAME_SESSION_POST_FAILOVER 200 sentinel-ha-f6eac337-9d14-447b-b253-1c49552a267d@safetrip.test
+PUT_TRIP_POST_FAILOVER 200
+GET_TRIP_POST_FAILOVER 200 Voyage Sentinel HA Post-Failover
+SOFT_DELETE_TRIP 204
+LOGOUT_ON_PROMOTED_MASTER 204
+ME_AFTER_LOGOUT 401
+
+=== 7. RESTART FORMER MASTER & VERIFY AUTOMATIC RE-INTEGRATION AS REPLICA ===
+ Container safetrip-redis-master Starting 
+ Container safetrip-redis-master Started 
+Former master rejoined automatically as REPLICA with master_link_status:up after 12s
+--- safetrip-redis-master (now replica) INFO replication ---
+# Replication
+role:slave
+master_host:172.25.0.11
+master_port:6379
+master_link_status:up
+master_last_io_seconds_ago:0
+master_sync_in_progress:0
+slave_read_repl_offset:20801
+slave_repl_offset:20801
+slave_priority:100
+slave_read_only:1
+replica_announced:1
+connected_slaves:0
+master_failover_state:no-failover
+master_replid:c501a2414fc1a5c5a80e44cf66b519d7ce7d169d
+master_replid2:0000000000000000000000000000000000000000
+master_repl_offset:20801
+second_repl_offset:-1
+repl_backlog_active:1
+repl_backlog_size:1048576
+repl_backlog_first_byte_offset:19915
+repl_backlog_histlen:887
+--- safetrip-redis-replica (current master) INFO replication ---
+# Replication
+role:master
+connected_slaves:1
+slave0:ip=172.25.0.10,port=6379,state=online,offset=20801,lag=1
+master_failover_state:no-failover
+master_replid:c501a2414fc1a5c5a80e44cf66b519d7ce7d169d
+master_replid2:7025042c914c1c2686aee3c81218c2fb1c85bb9e
+master_repl_offset:20801
+second_repl_offset:14213
+repl_backlog_active:1
+repl_backlog_size:1048576
+repl_backlog_first_byte_offset:16
+repl_backlog_histlen:20786
+--- safetrip-redis-sentinel-1 logs (+convert-to-slave, tail 20) ---
+1:X 02 Jan 2027 01:47:06.402 * +slave slave 172.25.0.11:6379 172.25.0.11 6379 @ safetrip-master 172.25.0.10 6379
+1:X 02 Jan 2027 01:47:06.411 * Sentinel new configuration saved on disk
+1:X 02 Jan 2027 01:47:07.995 * +sentinel sentinel 7959648fa15875980ed3d2c18deeb1fa145b9a47 172.25.0.23 26379 @ safetrip-master 172.25.0.10 6379
+1:X 02 Jan 2027 01:47:08.013 * Sentinel new configuration saved on disk
+1:X 02 Jan 2027 01:47:08.967 * +sentinel sentinel 3858ed5ce9e69cedfbde3a989c0e05298c51cae9 172.25.0.22 26379 @ safetrip-master 172.25.0.10 6379
+1:X 02 Jan 2027 01:47:08.978 * Sentinel new configuration saved on disk
+1:X 02 Jan 2027 01:48:12.305 # +sdown master safetrip-master 172.25.0.10 6379
+1:X 02 Jan 2027 01:48:12.368 # +odown master safetrip-master 172.25.0.10 6379 #quorum 3/2
+1:X 02 Jan 2027 01:48:12.369 # +new-epoch 1
+1:X 02 Jan 2027 01:48:12.369 # +try-failover master safetrip-master 172.25.0.10 6379
+1:X 02 Jan 2027 01:48:12.379 * Sentinel new configuration saved on disk
+1:X 02 Jan 2027 01:48:12.379 # +vote-for-leader bf739bf5bd32f93370c2a74da8707781c436e497 1
+1:X 02 Jan 2027 01:48:12.380 * 7959648fa15875980ed3d2c18deeb1fa145b9a47 voted for 7959648fa15875980ed3d2c18deeb1fa145b9a47 1
+1:X 02 Jan 2027 01:48:12.392 * 3858ed5ce9e69cedfbde3a989c0e05298c51cae9 voted for 7959648fa15875980ed3d2c18deeb1fa145b9a47 1
+1:X 02 Jan 2027 01:48:13.472 # +config-update-from sentinel 7959648fa15875980ed3d2c18deeb1fa145b9a47 172.25.0.23 26379 @ safetrip-master 172.25.0.10 6379
+1:X 02 Jan 2027 01:48:13.472 # +switch-master safetrip-master 172.25.0.10 6379 172.25.0.11 6379
+1:X 02 Jan 2027 01:48:13.472 * +slave slave 172.25.0.10:6379 172.25.0.10 6379 @ safetrip-master 172.25.0.11 6379
+1:X 02 Jan 2027 01:48:13.481 * Sentinel new configuration saved on disk
+1:X 02 Jan 2027 01:48:16.496 # +sdown slave 172.25.0.10:6379 172.25.0.10 6379 @ safetrip-master 172.25.0.11 6379
+1:X 02 Jan 2027 01:48:18.663 # -sdown slave 172.25.0.10:6379 172.25.0.10 6379 @ safetrip-master 172.25.0.11 6379
+--- Final backend health via Sentinel after re-integration ---
+HEALTH_FINAL 200 {"data":{"status":"ok","databases":{"postgres":"up","mongo":"up","redis":"up"}}}
+
+=== 8. CLEANUP TEMP TEST CONTAINER & FINAL CONTAINER STATUS ===
+safetrip-backend-sentinel-test
+NAME                        IMAGE       COMMAND                  SERVICE            CREATED              STATUS                        PORTS
+safetrip-redis-master       redis:7.4   "sh /usr/local/bin/r…"   redis-master       About a minute ago   Up 21 seconds (healthy)       127.0.0.1:16379->6379/tcp
+safetrip-redis-replica      redis:7.4   "sh /usr/local/bin/r…"   redis-replica      About a minute ago   Up About a minute (healthy)   127.0.0.1:16380->6379/tcp
+safetrip-redis-sentinel-1   redis:7.4   "sh /usr/local/bin/r…"   redis-sentinel-1   About a minute ago   Up About a minute (healthy)   127.0.0.1:26379->26379/tcp
+safetrip-redis-sentinel-2   redis:7.4   "sh /usr/local/bin/r…"   redis-sentinel-2   About a minute ago   Up About a minute (healthy)   127.0.0.1:26380->26379/tcp
+safetrip-redis-sentinel-3   redis:7.4   "sh /usr/local/bin/r…"   redis-sentinel-3   About a minute ago   Up About a minute (healthy)   127.0.0.1:26381->26379/tcp
+NAME                IMAGE              COMMAND                  SERVICE    CREATED          STATUS                    PORTS
+safetrip-backend    safetrip-backend   "docker-entrypoint.s…"   backend    40 minutes ago   Up 40 minutes (healthy)   127.0.0.1:3000->3000/tcp
+safetrip-mongo      mongo:7            "sh /usr/local/bin/m…"   mongo      4 hours ago      Up 4 hours (healthy)      127.0.0.1:27018->27017/tcp
+safetrip-postgres   postgres:16        "docker-entrypoint.s…"   postgres   5 hours ago      Up 4 hours (healthy)      127.0.0.1:5433->5432/tcp
+safetrip-redis      redis:7.4          "sh /usr/local/bin/r…"   redis      5 hours ago      Up 4 hours (healthy)      127.0.0.1:6379->6379/tcp
